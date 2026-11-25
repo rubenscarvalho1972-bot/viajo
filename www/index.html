@@ -96,9 +96,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mu);font
 .num{text-align:right;white-space:nowrap}
 .up{color:var(--or)}.dn{color:var(--bl)}
 .empty{text-align:center;padding:40px 16px;display:flex;flex-direction:column;gap:14px;align-items:center}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;flex-direction:column;align-items:center;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:calc(24px + env(safe-area-inset-top))}
 .ov.show{display:flex}
-.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:8px 18px 22px;border-top:1px solid var(--ln);animation:up .2s ease-out}
+.sheet{background:var(--bg);width:100%;max-width:520px;margin-top:auto;flex:none;border-radius:20px 20px 0 0;padding:8px 18px calc(28px + env(safe-area-inset-bottom));border-top:1px solid var(--ln);animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.sheet{animation:none}}
 .grab{width:44px;height:5px;border-radius:3px;background:var(--bd2);margin:4px auto 10px}
@@ -147,7 +147,7 @@ const TERR=[['estrada','Estrada'],['terra','Terra'],['offroad','Off-road'],['tri
 const TERRN=Object.fromEntries(TERR);
 const COMBS=['Gasolina','Etanol','Flex','Diesel'];
 const KEY='viajo.v1';
-const APPV='0.9.3',APPD='25/11/2026';
+const APPV='0.9.4',APPD='25/11/2026';
 /* checklist genérica inicial: cada usuário edita grupos e itens e salva como a sua lista */
 const CK0=[['Documentos',['CNH','Documento do carro (CRLV)','RG ou documento com foto','Cartões e algum dinheiro','Reservas de hospedagem','Seguro e assistência 24 h (telefone anotado)']],['Carro',['Revisão em dia','Pneus calibrados e estepe','Óleo e água do radiador','Triângulo, macaco e chave de roda','Luzes e palhetas','Tag de pedágio']],['Bagagem',['Roupas','Remédios de uso contínuo','Kit de primeiros socorros','Carregadores e cabos','Higiene pessoal','Óculos de sol e protetor','Água e lanches para a estrada']]];
 
@@ -219,8 +219,14 @@ function openFech(t,di){const c=calc(t),d=allDays(t)[di],closed=(t.fech||{})[d.i
 function originGeoSet(t,stop,geo){stop.geo=geo;const d0=t.dias[0];if(d0&&d0.paradas[0]===stop){const k=t.origem||(S.casa?'casa':'outro');if(k==='casa')S.casaGeo=geo;else if(k==='outro')t.origemGeo=geo;return}t.dias.forEach((d,i)=>{if(i>0&&d.paradas[0]===stop&&stop.auto!==false){const pd=t.dias[i-1].paradas;const l=pd[pd.length-1];if(l&&l!==pd[0])l.geo=geo}})}
 async function ensureGeo(t,stop){if(stop.geo)return stop.geo;const txt=addrOf(stop);if(!txt)throw new Error('Defina o local de '+(stop.tipo==='saida'?'partida':'"'+(stop.local||'parada')+'"')+' primeiro.');const r=await geoSearch(txt);if(!r.length)throw new Error('Não achei "'+txt+'" no mapa. Edite o local e escolha uma das sugestões.');originGeoSet(t,stop,r[0]);return r[0]}
 let geoT=null;
-function geoListen(e){if(e.target.id!=='sLocal')return;ui.geoPick=null;clearTimeout(geoT);const q=e.target.value;const box=$('#geoList');if(!box)return;if(q.trim().length<3){box.innerHTML='';return}
+function geoListen(e){if(e.target.id!=='sLocal')return;if(ui.geoPick&&ui.geoPick.keep){pinNote();return}ui.geoPick=null;pinNote();clearTimeout(geoT);const q=e.target.value;const box=$('#geoList');if(!box)return;if(q.trim().length<3){box.innerHTML='';return}
   geoT=setTimeout(async()=>{try{const near=ui.formPrev&&ui.formPrev.geo;const r=await geoSearch(q,near);if(val('sLocal')!==q)return;ui.geoRes=r;box.innerHTML=r.slice(0,6).map((x,i)=>`<button type="button" data-act="geoPick" data-i="${i}">${esc(x.label)}<small>${x.lat.toFixed(3)}, ${x.lon.toFixed(3)}</small></button>`).join('')}catch(err){box.innerHTML='';const m=$('#geoMsg');if(m){m.textContent=err.message;m.className='gmsg err'}}},650)}
+/* ponto marcado (coordenadas): o nome vira a cidade e pode ser trocado; o ponto continua o mesmo */
+async function nameFromPoint(x){x.keep=true;pinNote();try{const n=await revGeo(x);const inp=$('#sLocal');if(n&&inp&&isCoordName(inp.value)){inp.value=n}}catch(e){}pinNote()}
+function pinNote(){const box=$('#geoList');if(!box)return;let n=$('#pinNote');const g=ui.geoPick;if(!(g&&g.keep)){if(n)n.remove();return}if(!n){n=document.createElement('div');n.id='pinNote';n.className='xs mu';n.style.margin='4px 0';box.parentNode.insertBefore(n,box.nextSibling)}n.innerHTML=`${ic('pin',14)} Ponto marcado: ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}. O nome acima pode ser trocado (ex.: "Hotel Tal, Dourados MS") sem perder o ponto. <a href="#" data-act="pinClear">Desmarcar</a>`}
+/* locais antigos salvos com coordenadas no nome: troca pelo nome da cidade (uma vez por sessão, em silêncio) */
+function fixCoordNames(t){ui.cnTried=ui.cnTried||{};const L2=[];t.dias.forEach(d=>d.paradas.forEach((p,i)=>{if(i>0&&isCoordName(p.local)&&!ui.cnTried[p.id]){ui.cnTried[p.id]=1;L2.push(p)}}));if(!L2.length)return;
+  (async()=>{let ch=0;for(const p of L2){const g=p.geo||parseCoords(p.local);try{const n=await revGeo(g);if(n&&isCoordName(p.local)){p.geo=p.geo||{lat:g.lat,lon:g.lon};p.local=n;ch++}}catch(e){break}}if(ch){syncOrigins(t);save();render()}})()}
 async function routeForm(){const t=T(),m=$('#geoMsg');const say=(x,c)=>{if(m){m.textContent=x;m.className='gmsg '+(c||'')}};const prev=ui.formPrev;if(!prev){say('Esta é a primeira parada do dia: não há trecho antes dela.','err');return}
   say('Calculando a rota…');
   try{const a=await ensureGeo(t,prev);let b=ui.geoPick||null;
@@ -375,6 +381,11 @@ const fld=(id,l,v,type='text',extra='')=>`<div class="f"><label for="${id}">${l}
 const val=id=>document.getElementById(id)?.value??'';
 const addrOf=p=>p?(p.addr||p.local||''):'';
 const mapsUrl=(a,b)=>`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a)}&destination=${encodeURIComponent(b)}&travelmode=driving`;
+const isCoordName=v=>!!parseCoords(v);
+const mapsLoc=p=>p?(p.geo&&(isCoordName(p.local)||!p.addr)?p.geo.lat.toFixed(5)+','+p.geo.lon.toFixed(5):addrOf(p)):'';
+/* rota do dia no Google Maps: origem, paradas com local definido (estimadas ficam fora) e destino */
+function dayMapsUrl(d){const ps=d.paradas,end=dayEnd(d);if(!ps[0]?.local||!end)return '';const mid=ps.slice(1).filter(p=>p!==end&&!isEst(p)&&p.local&&p.local!==ps[0].local&&p.local!==end.local).map(mapsLoc).filter(Boolean);
+  return mapsUrl(mapsLoc(ps[0]),mapsLoc(end))+(mid.length?'&waypoints='+encodeURIComponent(mid.join('|')):'')}
 
 /* ---------- telas ---------- */
 function vViagens(){
@@ -450,6 +461,7 @@ function vPlano(){
   const end=dayEnd(d);
   if(!L)h+=pendCard(t,di);
   h+=destCard(t,c,di);
+  {const mu=dayMapsUrl(d),np=d.paradas.slice(1).filter(p=>p!==end&&!isEst(p)).length;if(mu&&(!isDest(d)||np))h+=`<a class="btn o s" style="width:100%" href="${mu}" target="_blank" rel="noopener">${ic('map',18)}Abrir o dia no Google Maps${np?` (${np} parada${np>1?'s':''} definida${np>1?'s':''})`:''}</a>`}
   const day=c.days[di],its=day.its;
   if(end||its.length>1)h+=dayCostCard(t,c,di);
   let tl='';its.forEach(it=>{const p=it.p;const prev=c.items[c.items.indexOf(it)-1];
@@ -474,6 +486,7 @@ function vPlano(){
   h+=ckCard(t);
   if(t.status==='plano')h+=`<button class="btn" data-act="start">${ic('dep')}Iniciar viagem</button><div class="xs mu" style="text-align:center">Na saída: checklist, hora e hodômetro inicial. O plano fica travado para comparar com o que acontecer.</div>`;
   if(!L&&end&&!isDest(d))setTimeout(()=>autoEst(t,di),50);
+  if(!L)setTimeout(()=>fixCoordNames(t),60);
   return h+'</div>';
 }
 /* paradas estimadas sem cidade: tenta estimar sozinho (uma vez por dia na sessão, em silêncio se não houver internet) */
@@ -481,15 +494,16 @@ function autoEst(t,di){ui.estTried=ui.estTried||{};const d=t.dias[di];if(!d||ui.
 function vRoteiro(){
   const t=T();if(!t)return hd('Roteiro','','plano')+noTrip();const c=calc(t),L=!!t.lock,SC=sugCount(t),LG=LONG();
   let h=hd('Roteiro',esc(t.nome)+' · um dia por linha','plano');h+='<div class="wrap">';
-  if(L)h+=lockBanner(t,c);else h+=missCard(t)+`<div class="sm mu">Toque em cada dia e defina o destino (onde vocês dormem). O destino de um dia é a saída do dia seguinte.</div>`;
+  if(L)h+=lockBanner(t,c);else h+=missCard(t)+`<div class="sm mu">A viagem inteira, um dia por linha. Toque num dia para abrir o plano dele e definir destino, pernoite e paradas. O destino de um dia é a saída do dia seguinte.</div>`;
   let km=0,mn=0,tp=0;
   h+=`<div class="card" style="padding:4px 16px"><div class="lst">${t.dias.map((d,i)=>{const day=c.days[i],end=dayEnd(d),s0=d.paradas[0],dm=isDest(d),long=!dm&&end&&isLong(day),pd=dayPend(t,i).length,pdv=end?pd:0,sc=SC[i]||0;km+=day.km;mn+=day.min;tp+=pd;
     const l1=end?(dm?'Dia livre · '+esc(end.local):esc(short(s0?.local)||'—')+' → '+esc(end.local)):`${esc(short(s0?.local)||'—')} → <span class="up">definir destino</span>`;
     const l2=end?[(!dm?(day.km?nf(day.km)+' km · '+fmin(day.min):'km a definir'):''),end.tipo==='chegada'?'fim da viagem':(HOSPN[end.hosp?.tipo]||'')].filter(Boolean).join(' · '):(dm?'dia livre':'');
     const l3=[pdv&&!L?`<span style="color:var(--or)">${pendTxt(pdv)}</span>`:'',sc&&!L?`<span style="color:var(--a)">${sc} sugest${sc>1?'ões':'ão'} para revisar</span>`:'',long?'<span class="up">dia longo</span>':''].filter(Boolean).join(' · ');
-    return `<div><button ${L?'':`data-act="dest" data-i="${i}"`} style="all:unset;display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;${L?'':'cursor:pointer;'}min-height:52px;padding:4px 0"><span style="min-width:54px;flex:none"><b>Dia ${i+1}</b><br><span class="xs mu">${wd(d.data)} ${ddmm(d.data)}</span></span><span style="flex:1"><span style="display:block;font-weight:600">${l1}</span><span class="xs mu" style="display:block">${l2}</span>${l3?`<span class="xs" style="display:block">${l3}</span>`:''}</span><b class="num" style="flex:none">${brl0(day.plan)}</b></button></div>`}).join('')}</div></div>`;
+    return `<div><button data-act="goDay" data-i="${i}" style="all:unset;display:flex;gap:12px;align-items:center;width:100%;box-sizing:border-box;cursor:pointer;min-height:52px;padding:4px 0"><span style="min-width:54px;flex:none"><b>Dia ${i+1}</b><br><span class="xs mu">${wd(d.data)} ${ddmm(d.data)}</span></span><span style="flex:1"><span style="display:block;font-weight:600">${l1}</span><span class="xs mu" style="display:block">${l2}</span>${l3?`<span class="xs" style="display:block">${l3}</span>`:''}</span><b class="num" style="flex:none">${brl0(day.plan)}</b><span class="mu" style="transform:rotate(180deg);display:flex;flex:none">${ic('back',14)}</span></button></div>`}).join('')}</div></div>`;
   h+=`<div class="card"><div class="g3"><div><div class="xs mu">Km</div><div class="big">${nf(km)}</div></div><div><div class="xs mu">Ao volante</div><div class="big">${fmin(mn)}</div></div><div><div class="xs mu">Previsto</div><div class="big">${brl0(c.totPlan)}</div></div></div>${tp&&!L?`<div class="sm" style="margin-top:6px;color:var(--or)">${pendTxt(tp)} no roteiro: o previsto ainda não é o da viagem completa.</div>`:''}<div class="xs mu" style="margin-top:6px">Aviso de dia longo: mais de ${nf(LG.km)} km ou ${fmin(LG.min)} ao volante (muda em Meu perfil).</div></div>`;
   h+=`<a class="btn o" href="#plano">${ic('map')}Ver o plano dia a dia</a>`;
+  if(!L)setTimeout(()=>fixCoordNames(t),60);
   return h+'</div>';
 }
 function nextAction(c){const evs=c.regs.filter(r=>(r.tipo==='chegada'||r.tipo==='saida')&&r.pid);const le=evs[evs.length-1];if(le&&le.tipo==='chegada'){const it=c.items.find(i=>i.p.id===le.pid);if(it){const ps=it.d.paradas;if(ps[ps.length-1]!==it.p&&!c.sa[it.p.id])return {k:'saida',pid:it.p.id,l:'Saí de '+it.p.local,it}}}const nx=nextStop(c,true);if(!nx)return null;if(nx.pi===0)return {k:'saida',pid:nx.p.id,l:'Saí de '+(nx.p.local||'origem')+' · começar o dia '+(nx.di+1),it:nx};return {k:'chegada',pid:nx.p.id,l:'Cheguei em '+nx.p.local,it:nx}}
@@ -823,7 +837,7 @@ document.addEventListener('click',e=>{
   case 'back':e.preventDefault();goBack(el.dataset.to);break;
   case 'sheetOk':ui.after=null;if(ui.sheetSave&&ui.sheetSave()!==false){closeSheet();save();render();const f=ui.after;ui.after=null;if(f)f()}else ui.after=null;break;
   case 'sheetDel':{const fn=ui.sheetDel;closeSheet();confirmSheet('Isto não pode ser desfeito.',()=>{fn();save();render()},'Excluir');break}
-  case 'newTrip':{const d=new Date();const iso=d.toISOString().slice(0,10);openSheet('Nova viagem',fld('nNome','Nome da viagem','','text','placeholder="Ex.: Serra Gaúcha 2027"')+`<div class="gauto">${fld('nIni','Início',iso,'date')}${fld('nFim','Fim',iso,'date','min="'+iso+'"')}</div>`+fld('nPes','Número de participantes','2','number','min="1" max="30" inputmode="numeric"')+`<div id="nNames" class="sec" style="gap:8px"></div>`+`<div class="f"><span class="lbl">Ponto de partida</span>${chips('nOri',[['casa','Casa'],['outro','Outro local']],'casa')}</div><div id="nCasaBox">${S.casa?`<div class="sm mu">Casa: ${esc(S.casa)}</div>`:fld('nCasa','Endereço de casa (informado uma vez só)','','text','placeholder="Rua, número, cidade - UF" autocomplete="street-address"')}</div><div id="nOutBox" class="hid">${fld('nOriTxt','Local de partida','','text','placeholder="Cidade ou endereço"')}</div>`+fld('nPreco','Preço do combustível (R$ por litro)',(S.trips[0]?.preco?nf(S.trips[0].preco,2):''),'text','inputmode="decimal" placeholder="Ex.: 6,29"')+`<details class="card" style="padding:10px 14px"><summary style="font-weight:700;cursor:pointer;min-height:32px">Calcular dias necessários (opcional)</summary><div class="sec" style="margin-top:10px">${fld('nDist','Distância até o ponto mais distante (km, só ida)','','text','inputmode="numeric" placeholder="Ex.: 1.100"')}<div class="f"><span class="lbl">Ritmo na estrada</span>${chips('nRit',[['350','Tranquilo · 350 km/dia'],['400','Normal · 400'],['450','Rápido · 450']],'400')}</div>${fld('nStay','Dias livres (sem deslocamento)','0','text','inputmode="numeric"')}<div class="sm" id="nSug"></div><button type="button" class="btn o s" style="width:100%" data-act="useDays">Usar nas datas</button></div></details>`,()=>{const n=Math.max(1,Math.min(30,parseInt(val('nPes'))||1));const ini=val('nIni')||iso;let fim=val('nFim')||ini;if(fim<ini)fim=ini;const tr=newTrip({nome:val('nNome').trim()||'Nova viagem',inicio:ini,fim,pessoas:Array.from({length:n},(_,i)=>val('nPN'+i).trim()||('Pessoa '+(i+1)))});{const k=chipVal('nOri')||'casa';if(k==='casa'&&val('nCasa').trim())S.casa=val('nCasa').trim();tr.origem=k==='casa'?'casa':'outro';tr.origemTxt=val('nOriTxt').trim();tr.preco=pn(val('nPreco'))||0;}if(ui.plan&&ui.plan.total===tr.dias.length){tr.dias.forEach((d,i)=>{if(i>=ui.plan.ida&&i<ui.plan.ida+ui.plan.stay)d.tipo='destino'})}ui.plan=null;S.trips.unshift(tr);S.cur=tr.id;ui.day=0;setTimeout(()=>{location.hash='roteiro'},0);return true},{ok:'Criar e planejar',sync:daysSync});break}
+  case 'newTrip':{const d=new Date();const iso=d.toISOString().slice(0,10);openSheet('Nova viagem',fld('nNome','Nome da viagem','','text','placeholder="Ex.: Serra Gaúcha 2027"')+`<div class="gauto">${fld('nIni','Início',iso,'date')}${fld('nFim','Fim',iso,'date','min="'+iso+'"')}</div>`+fld('nPes','Número de participantes','2','number','min="1" max="30" inputmode="numeric"')+`<div id="nNames" class="sec" style="gap:8px"></div>`+`<div class="f"><span class="lbl">Ponto de partida</span>${chips('nOri',[['casa','Casa'],['outro','Outro local']],'casa')}</div><div id="nCasaBox">${S.casa?`<div class="sm mu">Casa: ${esc(S.casa)}</div>`:fld('nCasa','Endereço de casa (informado uma vez só)','','text','placeholder="Rua, número, cidade - UF" autocomplete="street-address"')}</div><div id="nOutBox" class="hid">${fld('nOriTxt','Local de partida','','text','placeholder="Cidade ou endereço"')}</div>`+fld('nPreco','Preço do combustível (R$ por litro)',(S.trips[0]?.preco?nf(S.trips[0].preco,2):''),'text','inputmode="decimal" placeholder="Ex.: 6,29"')+`<details class="card" style="padding:10px 14px"><summary style="font-weight:700;cursor:pointer;min-height:32px">Calcular dias necessários (opcional)</summary><div class="sec" style="margin-top:10px">${fld('nDist','Distância até o ponto mais distante (km, só ida)','','text','inputmode="numeric" placeholder="Ex.: 1.100"')}<div class="f"><span class="lbl">Ritmo na estrada</span>${chips('nRit',[['350','Tranquilo · 350 km/dia'],['400','Normal · 400'],['450','Rápido · 450']],'400')}</div>${fld('nStay','Dias livres (sem deslocamento)','0','text','inputmode="numeric"')}<div class="sm" id="nSug"></div><button type="button" class="btn o s" style="width:100%" data-act="useDays">Usar nas datas</button></div></details>`,()=>{const n=Math.max(1,Math.min(30,parseInt(val('nPes'))||1));const ini=val('nIni')||iso;let fim=val('nFim')||ini;if(fim<ini)fim=ini;const tr=newTrip({nome:val('nNome').trim()||'Nova viagem',inicio:ini,fim,pessoas:Array.from({length:n},(_,i)=>val('nPN'+i).trim()||('Pessoa '+(i+1)))});{const k=chipVal('nOri')||'casa';if(k==='casa'&&val('nCasa').trim())S.casa=val('nCasa').trim();tr.origem=k==='casa'?'casa':'outro';tr.origemTxt=val('nOriTxt').trim();tr.preco=pn(val('nPreco'))||0;}if(ui.plan&&ui.plan.total===tr.dias.length){tr.dias.forEach((d,i)=>{if(i>=ui.plan.ida&&i<ui.plan.ida+ui.plan.stay)d.tipo='destino'})}ui.plan=null;S.trips.unshift(tr);S.cur=tr.id;ui.day=0;setTimeout(()=>{location.hash='plano'},0);return true},{ok:'Criar e planejar',sync:daysSync});break}
   case 'useDays':{const p=daysCalc();if(!p){toast('Informe a distância');break}const ini=val('nIni');if(ini){const dd=new Date(ini+'T12:00');dd.setDate(dd.getDate()+p.total-1);document.getElementById('nFim').value=dd.toISOString().slice(0,10)}ui.plan=p;toast(p.total+' dias aplicados às datas');break}
   case 'sample':sample();break;
   case 'delSample':{const x=S.trips.find(y=>y.id===el.dataset.id);if(!x)break;confirmSheet('A viagem de exemplo e os registros dela serão apagados. Suas viagens não são afetadas.',()=>{S.trips=S.trips.filter(y=>y!==x);if(S.cur===x.id)S.cur=S.trips[0]?.id||null;if(S.car.exemplo&&!S.trips.some(y=>y.exemplo))S.car=JSON.parse(JSON.stringify(DEF.car));save();render();toast('Exemplo removido')},'Remover exemplo');break}
@@ -832,6 +846,7 @@ document.addEventListener('click',e=>{
   case 'gpsAuto':e.preventDefault();S.gpsAuto=!S.gpsAuto;save();render();toast(S.gpsAuto?'GPS automático ligado: chegadas, saídas e gastos marcam a localização sozinhos':'GPS automático desligado: use o botão Marcar minha localização');break;
   case 'theme':e.preventDefault();S.theme=S.theme==='claro'?'escuro':'claro';save();render();break;
   case 'day':ui.day=+el.dataset.i;ui.costsOpen=null;render();break;
+  case 'goDay':ui.day=+el.dataset.i;ui.costsOpen=null;location.hash='plano';break;
   case 'dest':if(t&&!t.lock){const i=+el.dataset.i;if(route()==='plano')ui.day=i;openDest(t,i)}break;
   case 'dayCosts':if(t&&!t.lock){ui.costsOpen=+el.dataset.i;openDayCosts(t,+el.dataset.i)}break;
   case 'unlock':if(t&&canUnlock(t)){confirmSheet('O plano volta a ser editável e a viagem volta para "Planejando"'+(t.regs.length?'. O registro de saída será apagado.':'.'),()=>{delete t.lock;t.status='plano';t.regs=[];save();render();toast('Plano destravado')},'Voltar ao planejamento')}break;
@@ -863,7 +878,8 @@ document.addEventListener('click',e=>{
   case 'sugReset':e.preventDefault();t.sugIgn=[];save();render();break;
   case 'sugAll':{let n=0;const nps=[];for(let k=0;k<25;k++){const x=simulate(t).sug.find(y=>y.di===ui.day);if(!x)break;const np=applySug(t,x);if(np)nps.push({di:ui.day,p:np});syncOrigins(t);n++}fixDayHours(t,ui.day);save();render();toast(n+' sugestões aplicadas e horários ajustados');if(nps.length)estimateStops(t,nps);break}
   case 'fixHours':{const sm=simulate(t);t.dias[ui.day].paradas.forEach((p,i)=>{if(i>0&&sm.arr[p.id]!=null)p.hora=clk(r15(sm.arr[p.id]))});save();render();toast('Horários atualizados');break}
-  case 'geoPick':{const x=ui.geoRes?.[+el.dataset.i];if(!x)break;const inp=$('#sLocal');inp.value=x.label;ui.geoPick=x;$('#geoList').innerHTML='';if(ui.formPrev)routeForm();break}
+  case 'geoPick':{const x=ui.geoRes?.[+el.dataset.i];if(!x)break;const inp=$('#sLocal');inp.value=x.label;ui.geoPick=x;$('#geoList').innerHTML='';pinNote();if(isCoordName(x.label))nameFromPoint(x);if(ui.formPrev)routeForm();break}
+  case 'pinClear':ui.geoPick=null;pinNote();break;
   case 'geoRoute':routeForm();break;
   case 'leg':if(!t.lock)legSheet(t,el.dataset.id);break;
   case 'maps':ui.pendingMaps=el.dataset.id;break;
