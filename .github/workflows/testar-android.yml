@@ -7,13 +7,16 @@ on:
     inputs:
       font_scales:
         description: 'Tamanhos de letra do sistema (separados por vírgula)'
-        default: '1.0,1.3'
+        default: '1.0,1.45'
       wm_size:
-        description: 'Resolução da tela (ex.: 1080x2400; vazio = padrão do emulador)'
-        default: ''
+        description: 'Resolução da tela (padrão: Redmi Note 15 Pro 5G do Rubens)'
+        default: '1280x2772'
       wm_density:
-        description: 'Densidade da tela (ex.: 440; vazio = padrão do emulador)'
-        default: ''
+        description: 'Densidade da tela'
+        default: '520'
+      api_level:
+        description: 'Versão do Android (36 = Android 16, igual ao do Rubens)'
+        default: '36'
       fixtures:
         description: 'Viagens de teste (vazio = todas)'
         default: ''
@@ -53,7 +56,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Emulador Android 15 + roteiro de testes
+      - name: Emulador Android + roteiro de testes
         uses: reactivecircus/android-emulator-runner@v2
         env:
           FONT_SCALES: ${{ inputs.font_scales }}
@@ -61,7 +64,7 @@ jobs:
           WM_DENSITY: ${{ inputs.wm_density }}
           FIXTURES: ${{ inputs.fixtures }}
         with:
-          api-level: 35
+          api-level: ${{ inputs.api_level }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
