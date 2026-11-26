@@ -41,6 +41,7 @@ async function launch() {
   return page;
 }
 async function loadState(state) {
+  if (!page) await launch();
   await page.evaluate(s => { localStorage.clear(); if (s) localStorage.setItem('viajo.v1', s); }, state);
   await launch(); // reabre o app como o usuário faria
 }
