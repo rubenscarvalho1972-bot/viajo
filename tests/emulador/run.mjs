@@ -23,8 +23,14 @@ if (process.env.WM_SIZE) await sh('wm size ' + process.env.WM_SIZE);
 if (process.env.WM_DENSITY) await sh('wm density ' + process.env.WM_DENSITY);
 report.device.tela_teste = await sh('wm size'); report.device.densidade_teste = await sh('wm density');
 log('aparelho', JSON.stringify(report.device));
+// o emulador é lento: esconde os avisos "System UI isn't responding" para não cobrir as fotos
+await sh('settings put global hide_error_dialogs 1').catch(() => {});
+await sh('settings put global anr_show_background 0').catch(() => {});
 await device.installApk(fs.readFileSync(process.env.APK || 'android/app/build/outputs/apk/debug/app-debug.apk'));
 await sh(`pm grant ${PKG} android.permission.ACCESS_FINE_LOCATION`).catch(() => {});
+// português do Brasil, como no celular do Rubens (datas dd/mm, hora 24 h)
+await sh(`cmd locale set-app-locales ${PKG} --locales pt-BR`).catch(e => prob('aparelho', 'idioma do app', String(e)));
+await sh('settings put system time_12_24 24').catch(() => {});
 await sh(`pm grant ${PKG} android.permission.ACCESS_COARSE_LOCATION`).catch(() => {});
 
 let page = null;
@@ -45,12 +51,18 @@ async function loadState(state) {
   await page.evaluate(s => { localStorage.clear(); if (s) localStorage.setItem('viajo.v1', s); }, state);
   await page.reload(); await page.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50, null, { timeout: 30000 }); await sleep(600);
 }
-const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await sleep(700); };
+const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForFunction(x => (location.hash === '#' + x) && document.querySelector('#app .hd'), h, { timeout: 15000 }).catch(() => {}); await sleep(1300); };
 let shot = 0;
 async function snap(name) {
+  await sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS').catch(() => {}); await sleep(300);
   const n = String(++shot).padStart(4, '0') + '_' + name.replace(/[^\w.-]+/g, '_');
   try { await device.screenshot({ path: `${OUT}/${n}_tela.png` }); } catch (e) { prob(name, 'foto', String(e)); }
-  try { await page.screenshot({ path: `${OUT}/${n}_inteira.jpg`, type: 'jpeg', quality: 55, fullPage: true }); } catch (e) {}
+  try {
+    const H = await page.evaluate(() => [document.scrollingElement.scrollHeight, innerHeight]);
+    const sheet = await page.locator('#ov.show').count();
+    if (sheet) { await page.screenshot({ path: `${OUT}/${n}_p1.jpg`, type: 'jpeg', quality: 55 }); const oh = await page.evaluate(() => [document.querySelector('#ov').scrollHeight, innerHeight]); for (let y = oh[1] * 0.85, k = 2; y < oh[0] && k <= 6; y += oh[1] * 0.85, k++) { await page.evaluate(v => document.querySelector('#ov').scrollTo(0, v), y); await sleep(250); await page.screenshot({ path: `${OUT}/${n}_p${k}.jpg`, type: 'jpeg', quality: 55 }); } await page.evaluate(() => document.querySelector('#ov').scrollTo(0, 0)); }
+    else { for (let y = 0, k = 1; y < H[0] && k <= 8; y += H[1] * 0.8, k++) { await page.evaluate(v => scrollTo(0, v), y); await sleep(250); await page.screenshot({ path: `${OUT}/${n}_p${k}.jpg`, type: 'jpeg', quality: 55 }); } await page.evaluate(() => scrollTo(0, 0)); }
+  } catch (e) {}
 }
 // verificações automáticas de layout dentro do WebView
 async function check(onde) {
