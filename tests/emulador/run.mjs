@@ -43,7 +43,7 @@ async function launch() {
 async function loadState(state) {
   if (!page) await launch();
   await page.evaluate(s => { localStorage.clear(); if (s) localStorage.setItem('viajo.v1', s); }, state);
-  await launch(); // reabre o app como o usuário faria
+  await page.reload(); await page.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50, null, { timeout: 30000 }); await sleep(600);
 }
 const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await sleep(700); };
 let shot = 0;
@@ -122,6 +122,7 @@ for (const scale of SCALES) {
   }
 }
 
+try {
 // ---- backup no Android de verdade (folha de compartilhar do sistema) ----
 await sh('settings put system font_scale 1.3');
 await loadState(FIX.pantanal);
@@ -134,15 +135,22 @@ await device.screenshot({ path: `${OUT}/9001_backup_folha_android.png` });
 await sh('input keyevent 4'); await sleep(1500); // volta sem escolher (cancelar)
 await device.screenshot({ path: `${OUT}/9002_backup_cancelado.png` });
 log('depois de cancelar, aviso de backup:', await banner());
-await tryClick('#app [data-act=bkSave]', 'backup 2'); await sleep(2500);
+await tryClick('#app [data-act=bkSave]', 'backup 2'); await sleep(7000);
 await sh(`am force-stop ${PKG}`); // Android fecha o app enquanto o compartilhamento está aberto
 await launch(); await go('viagens');
 if (await banner()) prob('backup', 'aviso volta depois de salvar e o app ser fechado pelo Android', '');
 await device.screenshot({ path: `${OUT}/9003_backup_reaberto.png` });
+// risco de perda: o Android mata o app 1 s depois de uma alteração
+await page.evaluate(() => { const S = JSON.parse(localStorage.getItem('viajo.v1')); S.trips[0].nome = 'Alterada agora'; localStorage.setItem('viajo.v1', JSON.stringify(S)); });
+await sleep(1000); await sh(`am force-stop ${PKG}`); await launch();
+const nm = await page.evaluate(() => { const x = localStorage.getItem('viajo.v1'); return x ? JSON.parse(x).trips[0]?.nome : null; });
+if (nm !== 'Alterada agora') prob('ciclo de vida', 'alteração perdida quando o app é fechado 1 s depois', String(nm));
+log('nome depois de fechar 1 s após alterar:', nm);
+await sleep(7000);
 // dados continuam depois de fechar e reabrir
-const n1 = await page.evaluate(() => JSON.parse(localStorage.getItem('viajo.v1')).trips.length);
+const n1 = await page.evaluate(() => (JSON.parse(localStorage.getItem('viajo.v1') || '{"trips":[]}')).trips.length);
 await sh(`am force-stop ${PKG}`); await launch();
-const n2 = await page.evaluate(() => JSON.parse(localStorage.getItem('viajo.v1')).trips.length);
+const n2 = await page.evaluate(() => (JSON.parse(localStorage.getItem('viajo.v1') || '{"trips":[]}')).trips.length);
 if (n1 !== n2) prob('ciclo de vida', 'viagens sumiram ao reabrir', n1 + ' → ' + n2);
 
 // ---- fluxo completo de um usuário novo, com internet (busca de lugar e rota reais) ----
@@ -173,6 +181,7 @@ try {
   await go('resultado'); await check('fluxo · resultado'); await snap('fluxo_resultado');
 } catch (e) { prob('fluxo completo', 'parou no meio', String(e).slice(0, 300)); }
 
+} catch (e) { prob('roteiro', 'parou', String(e).slice(0, 300)); }
 report.erros_js = [...new Set(report.erros_js)];
 fs.writeFileSync(`${OUT}/relatorio.json`, JSON.stringify(report, null, 1));
 console.log('PROBLEMAS:', report.problemas.length, 'ERROS JS:', report.erros_js.length);
