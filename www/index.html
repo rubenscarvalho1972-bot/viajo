@@ -152,7 +152,7 @@ const TERR=[['estrada','Estrada'],['terra','Terra'],['offroad','Off-road'],['tri
 const TERRN=Object.fromEntries(TERR);
 const COMBS=['Gasolina','Etanol','Flex','Diesel'];
 const KEY='viajo.v1';
-const APPV='0.9.6',APPD='26/11/2026';
+const APPV='0.9.7',APPD='26/11/2026';
 /* checklist genérica inicial: cada usuário edita grupos e itens e salva como a sua lista */
 const CK0=[['Documentos',['CNH','Documento do carro (CRLV)','RG ou documento com foto','Cartões e algum dinheiro','Reservas de hospedagem','Seguro e assistência 24 h (telefone anotado)']],['Carro',['Revisão em dia','Pneus calibrados e estepe','Óleo e água do radiador','Triângulo, macaco e chave de roda','Luzes e palhetas','Tag de pedágio']],['Bagagem',['Roupas','Remédios de uso contínuo','Kit de primeiros socorros','Carregadores e cabos','Higiene pessoal','Óculos de sol e protetor','Água e lanches para a estrada']]];
 
@@ -654,20 +654,22 @@ async function xlsOut(t,k,f){const rows=tblData(t,k);if(f==='csv'){const nm=('vi
   const txt=toTSV(rows);try{await navigator.clipboard.writeText(txt);toast('Copiado ('+(rows.length-1)+' linhas): cole no Google Planilhas ou no Excel')}catch(e){openSheet(XLN[k],`<div class="sm mu">Selecione tudo, copie e cole no Google Planilhas ou no Excel.</div><textarea class="inp" id="xlsTxt" readonly style="height:220px">${esc(txt)}</textarea>`,null);setTimeout(()=>{const el=$('#xlsTxt');if(el){el.focus();el.select()}},100)}}
 const planilhasCard=t=>{const nat=isNative();return `<div class="card sec"><div><h2 class="st">Planilhas</h2><div class="xs mu">Copiar: cola direto no Google Planilhas ou no Excel. CSV: arquivo para salvar ou enviar.</div></div>${Object.entries(XLN).map(([k,l])=>`<div class="row" style="gap:8px"><span class="sm" style="flex:1">${l}</span><button class="btn o s" data-act="xls" data-k="${k}" data-f="copy">${ic('copy',16)}Copiar</button><button class="btn o s" data-act="xls" data-k="${k}" data-f="csv">CSV</button></div>`).join('')}</div>`};
 /* ---------- arquivos: salvar/enviar (APK com plugins Filesystem + Share) ou baixar (navegador) ---------- */
-async function shareFile(name,text,mime){const cap=window.Capacitor;
+async function shareFile(name,text,mime,onReady){const cap=window.Capacitor;
   if(isNative()&&cap.nativePromise){const w=await cap.nativePromise('Filesystem','writeFile',{path:name,data:text,directory:'CACHE',encoding:'utf8',recursive:true});
-    try{await cap.nativePromise('Share','share',{title:name,files:[w.uri],dialogTitle:'Salvar ou enviar o arquivo'})}catch(e){if(!/cancel/i.test(e&&e.message||''))throw e}return}
+    if(onReady)onReady();/* o Android pode fechar o app enquanto o WhatsApp/Drive está aberto: marca antes de abrir a escolha */
+    try{await cap.nativePromise('Share','share',{title:name,files:[w.uri],dialogTitle:'Salvar ou enviar o arquivo'})}catch(e){if(!/cancel/i.test(e&&e.message||''))throw e;return 'cancel'}return}
+  if(onReady)onReady();
   const b=new Blob([text],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}
 /* ---------- backup: arquivo .json com cabeçalho; sem caches que o app recalcula ---------- */
 function bkData(){const d=JSON.parse(JSON.stringify(S));delete d.rcache;(d.trips||[]).forEach(t=>{(t.dias||[]).forEach(x=>{delete x.rota});(t.extras||[]).forEach(x=>{delete x.rota})});return d}
 const bkText=()=>JSON.stringify({app:'Viajô',formato:1,versao:APPV,data:nowL(),viagens:(S.trips||[]).length,dados:bkData()});
 const bkName=()=>'viajo-backup-'+nowL().slice(0,16).replace('T','-').replace(':','h')+'.json';
 function askBackup(msg){openSheet('Backup',`<div class="sm">${esc(msg)}</div><div class="xs mu">O arquivo vai para onde você escolher: Drive, Arquivos ou WhatsApp.</div>`,()=>{saveBackup();return true},{ok:'Salvar backup',nofocus:true})}
-async function saveBackup(){try{await shareFile(bkName(),bkText(),'application/json');S.lastBk=nowL();save();toast(isNative()?'Backup pronto: escolha onde salvar (Drive, Arquivos, WhatsApp…)':'Backup baixado')}catch(e){toast('Não deu para salvar o arquivo nesta versão do app. Use "Copiar código".')}}
+async function saveBackup(){const prev=S.lastBk;try{const r=await shareFile(bkName(),bkText(),'application/json',()=>{S.lastBk=nowL();save();render()});if(r==='cancel'){S.lastBk=prev;save();render();toast('Backup cancelado: nada foi salvo');return}toast(isNative()?'Backup enviado':'Backup baixado')}catch(e){S.lastBk=prev;save();render();toast('Não deu para salvar o arquivo nesta versão do app. Use "Copiar código".')}}
 function parseBackup(txt){txt=String(txt||'').trim();if(!txt)throw new Error('vazio');let j;try{j=JSON.parse(txt)}catch(e){throw new Error(txt.length>200&&!/\}\s*$/.test(txt)?'O backup parece cortado (incompleto). Use o arquivo ou copie o código inteiro.':'Isto não é um backup do Viajô.')}
   const d=j&&j.app==='Viajô'&&j.dados?j.dados:j;if(!d||!Array.isArray(d.trips))throw new Error('Isto não é um backup do Viajô.');if(j.viagens!=null&&d.trips.length!==j.viagens)throw new Error('O backup está incompleto: faltam viagens.');return {d,info:j.app==='Viajô'?j:null}}
 function doRestore(txt){let r;try{r=parseBackup(txt)}catch(e){toast(e.message==='vazio'?'Escolha um arquivo ou cole o código':e.message);return false}
-  S=Object.assign(JSON.parse(JSON.stringify(DEF)),r.d);S.trips.forEach(x=>{migrate(x);migrate3(x)});save();toast('Backup restaurado'+(r.info?' ('+r.info.viagens+' viage'+(r.info.viagens===1?'m':'ns')+', '+ddmm(r.info.data.slice(0,10))+')':''));location.hash='viagens';render();return true}
+  S=Object.assign(JSON.parse(JSON.stringify(DEF)),r.d);if(r.info&&r.info.data&&!(S.lastBk>r.info.data))S.lastBk=r.info.data;S.trips.forEach(x=>{migrate(x);migrate3(x)});save();toast('Backup restaurado'+(r.info?' ('+r.info.viagens+' viage'+(r.info.viagens===1?'m':'ns')+', '+ddmm(r.info.data.slice(0,10))+')':''));location.hash='viagens';render();return true}
 function openBackup(){const n=(S.trips||[]).length;
   openSheet('Backup',`<div class="sm mu">Os dados ficam só neste celular. Salve um arquivo de backup de vez em quando (no Drive, no e-mail ou no WhatsApp) e restaure por ele se trocar de celular ou reinstalar o app.</div>
   <div class="card sec"><b>Salvar</b><div class="xs mu">${n} viage${n===1?'m':'ns'}${S.lastBk?' · último backup em '+fdt(S.lastBk):''}</div><button class="btn" data-act="bkSave">${ic('save')}Salvar backup em arquivo</button></div>
@@ -922,7 +924,7 @@ document.addEventListener('click',e=>{
   case 'saveCar':clearTimeout(asT);readCar();save();goBack('viagens');break;
   case 'copyWa':{const c=calc(t);copyText(waText(t,c,payers(t,c)));break}
   case 'backup':e.preventDefault();openBackup();break;
-  case 'copyBk':copyText(bkText(),'bkOut');break;
+  case 'copyBk':copyText(bkText(),'bkOut');S.lastBk=nowL();save();render();break;
   case 'bkSave':saveBackup();break;
   case 'bkPick':$('#bkFile')?.click();break;
   }
