@@ -96,6 +96,7 @@ const SHEETS = [
 for (const scale of SCALES) {
   await sh(`settings put system font_scale ${scale}`);
   log('letra do sistema', scale);
+  await sleep(1500); await launch(); // mudar a letra recria a tela do app
   for (const name of ONLY) {
     const st = FIX[name];
     await loadState(st);
@@ -113,6 +114,7 @@ for (const scale of SCALES) {
     }
     for (const [r, sel] of SHEETS) {
       await go(r);
+      if (sel.includes('dayCosts')) await tryClick('#app details[data-costs] summary', 'abrir custos');
       if (await page.locator(sel).count()) {
         if (await tryClick(sel, `${name} · ${r}`)) {
           if (await page.locator('#ov.show').count()) { await check(`${name} · folha ${sel} · letra ${scale}`); await snap(`${name}_folha_${sel}_L${scale}`); await closeSheet(); }
@@ -124,7 +126,7 @@ for (const scale of SCALES) {
 
 try {
 // ---- backup no Android de verdade (folha de compartilhar do sistema) ----
-await sh('settings put system font_scale 1.3');
+await sh('settings put system font_scale 1.0'); await sleep(1500); await launch();
 await loadState(FIX.pantanal);
 await go('viagens');
 const banner = async () => /backup/i.test((await page.locator('#app').innerText()).split('Planejando')[0]);
