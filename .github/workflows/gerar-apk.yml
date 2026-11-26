@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - 'tests/**'
+      - '.github/workflows/testar-android.yml'
 
 permissions:
   contents: write
