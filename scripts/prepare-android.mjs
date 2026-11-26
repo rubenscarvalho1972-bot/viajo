@@ -69,4 +69,16 @@ if (fs.existsSync(stylesPath)) {
   write(stylesPath, st);
 }
 
+// 6) barras do sistema: o app não desenha por baixo da barra de status (Android 15 força "edge-to-edge")
+//    sem isto o relógio e a bateria ficam em cima do logo e do botão +
+if (fs.existsSync(stylesPath)) {
+  let st = read(stylesPath);
+  st = st.replace(/(<style name="AppTheme\.NoActionBar"[^>]*>)([\s\S]*?)(<\/style>)/, (all, a, body, c) => {
+    if (body.includes('windowOptOutEdgeToEdgeEnforcement')) return all;
+    return a + body + '    <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>\n        <item name="android:statusBarColor">#0E0E0E</item>\n        <item name="android:navigationBarColor">#0E0E0E</item>\n        <item name="android:windowLightStatusBar">false</item>\n    ' + c;
+  });
+  if (!st.includes('windowOptOutEdgeToEdgeEnforcement')) throw new Error('Tema AppTheme.NoActionBar não encontrado em styles.xml');
+  write(stylesPath, st);
+}
+
 console.log(`Viajô ${V} (versionCode ${CODE}) preparado.`);
