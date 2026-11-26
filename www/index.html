@@ -72,6 +72,7 @@ textarea.inp{height:110px;padding:10px 14px;font-size:13px}
 .days{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .days button{flex:none;min-width:86px;height:52px;border-radius:12px;border:1.5px solid var(--ln);background:var(--card);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700}
 .days button span{font-size:12px;font-weight:500}
+.days button span.dl{font-size:inherit;font-weight:700;white-space:nowrap;display:block}
 .days button.on{background:var(--a);border-color:var(--a);color:var(--ak)}
 .stop{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer}
 .stop .xs{display:block;margin-top:1px}
@@ -417,7 +418,7 @@ function vViagens(){
   if(!saveOk)h+=`<div class="alert">${ic('warn')}<div class="sm">Este navegador não deixou salvar os dados. Faça backup antes de fechar.</div></div>`;
   return h+'</div>';
 }
-function missCard(t){const miss=[];const m=meal(t);if(!S.car.modelo)miss.push(['carro','car','Cadastre o carro (tanque e consumo)']);if(!(+t.preco>0))miss.push(['config','fuel','Informe o preço do combustível']);if(!t.dias[0]?.paradas[0]?.local)miss.push(['config','home','Defina o ponto de partida']);
+function missCard(t){const miss=[];const m=meal(t);if(!S.car.modelo)miss.push(['carro','car','Cadastre o carro (tanque e consumo)']);if(!(+t.preco>0))miss.push(['config','fuel','Informe o preço do combustível']);if(!t.dias[0]?.paradas[0]?.local)miss.push(['config','home','Defina o ponto de partida']);else if((t.origem||'casa')==='casa'&&!S.casa)miss.push(['config','home','Cadastre o endereço de casa (ponto de partida)']);
   if(!(+m.cafe||+m.almoco||+m.jantar||+m.lanche))miss.push(['config','coin','Defina os valores das refeições (por pessoa)']);else if(t.refeicaoDe&&!t.refeicaoOk)miss.push(['config','coin','Confira os valores das refeições (vieram de "'+t.refeicaoDe+'")']);
   return miss.length?`<div class="card sec" style="border-color:var(--a)"><div><b>Antes de planejar</b><div class="sm mu">Sem isso o app não calcula combustível, rota e custos do dia.</div></div>${miss.map(([r,i,l])=>`<a class="btn o s" style="width:100%;justify-content:flex-start;text-align:left;height:auto;min-height:44px;padding:8px 12px" href="#${r}">${ic(i,18)}${esc(l)}</a>`).join('')}</div>`:''}
 const fdt=s=>s?ddmm(s.slice(0,10))+' às '+hhmm(s):'';
@@ -472,7 +473,7 @@ function vPlano(){
   let h=hd('Plano',esc(t.nome)+' · '+t.dias.length+' dia'+(t.dias.length>1?'s':''),'',hbtn('roteiro','map','Roteiro')+hbtn('config','gear','Dados'));
   h+='<div class="wrap">';
   if(L)h+=lockBanner(t,c);
-  h+=`<div class="days" role="tablist">${t.dias.map((x,i)=>{const n=dayPend(t,i).length;return `<button role="tab" aria-selected="${i===ui.day}" class="${i===ui.day?'on':''}" data-act="day" data-i="${i}">Dia ${i+1}${n&&!L?`<i aria-label="${pendTxt(n)}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${i===ui.day?'currentColor':'var(--or)'};margin-left:4px;vertical-align:middle"></i>`:''}<span>${isDest(x)?'livre':wd(x.data)+' '+ddmm(x.data)}</span></button>`}).join('')}</div>`;
+  h+=`<div class="days" role="tablist">${t.dias.map((x,i)=>{const n=dayPend(t,i).length;return `<button role="tab" aria-selected="${i===ui.day}" class="${i===ui.day?'on':''}" data-act="day" data-i="${i}"><span class="dl">Dia ${i+1}${n&&!L?`<i aria-label="${pendTxt(n)}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${i===ui.day?'currentColor':'var(--or)'};margin-left:4px;vertical-align:middle"></i>`:''}</span><span>${isDest(x)?'livre':wd(x.data)+' '+ddmm(x.data)}</span></button>`}).join('')}</div>`;
   if(!L)h+=missCard(t);
   if(!d)return h+'<div class="empty mu">Defina as datas da viagem em Dados da viagem.</div></div>';
   const end=dayEnd(d);
