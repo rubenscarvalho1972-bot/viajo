@@ -106,7 +106,7 @@ async function tryClick(sel, onde) {
 async function closeSheet() { if (await page.locator('#ov.show').count()) { await tryClick('#sheet [data-act=close]', 'fechar folha'); await sleep(300); } }
 const SHEETS = [
   ['plano', '#app [data-act=dest]'], ['plano', '#app [data-act=editStop]'], ['plano', '#app [data-act=leg]'], ['plano', '[data-act=dayCosts]'], ['plano', '[data-act=addStop]'],
-  ['roteiro', '[data-act=start]'], ['viagens', '[data-act=newTrip]'], ['viagens', '[data-act=backup]'], ['plano', '[data-act=perfilCrit]'], ['config', '[data-act=casa]'], ['viagens', '[data-act=manual]'],
+  ['roteiro', '[data-act=start]'], ['viagens', '[data-act=newTrip]'], ['viagens', '[data-act=backup]'], ['plano', '[data-act=perfilCrit]'], ['roteiro', '[data-act=pendAll]'], ['config', '[data-act=casa]'], ['viagens', '[data-act=manual]'],
   ['diario', '[data-act=regNext]'], ['diario', '[data-act=reg][data-k=gasto]'], ['diario', '[data-act=reg][data-k=abastecer]'], ['diario', '[data-act=reg][data-k=pedagio]'], ['diario', '[data-act=reg][data-k=extra]'],
   ['diario', '[data-act=fech]'], ['diario', '[data-act=finish]'], ['diario', '[data-act=editReg]'], ['resultado', '[data-act=dayRep]'],
 ];
