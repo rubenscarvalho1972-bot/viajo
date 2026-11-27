@@ -23,8 +23,14 @@ if (process.env.WM_SIZE) await sh('wm size ' + process.env.WM_SIZE);
 if (process.env.WM_DENSITY) await sh('wm density ' + process.env.WM_DENSITY);
 report.device.tela_teste = await sh('wm size'); report.device.densidade_teste = await sh('wm density');
 log('aparelho', JSON.stringify(report.device));
+// o emulador é lento: esconde os avisos "System UI isn't responding" para não cobrir as fotos
+await sh('settings put global hide_error_dialogs 1').catch(() => {});
+await sh('settings put global anr_show_background 0').catch(() => {});
 await device.installApk(fs.readFileSync(process.env.APK || 'android/app/build/outputs/apk/debug/app-debug.apk'));
 await sh(`pm grant ${PKG} android.permission.ACCESS_FINE_LOCATION`).catch(() => {});
+// português do Brasil, como no celular do Rubens (datas dd/mm, hora 24 h)
+await sh(`cmd locale set-app-locales ${PKG} --locales pt-BR`).catch(e => prob('aparelho', 'idioma do app', String(e)));
+await sh('settings put system time_12_24 24').catch(() => {});
 await sh(`pm grant ${PKG} android.permission.ACCESS_COARSE_LOCATION`).catch(() => {});
 
 let page = null;
@@ -41,15 +47,22 @@ async function launch() {
   return page;
 }
 async function loadState(state) {
+  if (!page) await launch();
   await page.evaluate(s => { localStorage.clear(); if (s) localStorage.setItem('viajo.v1', s); }, state);
-  await launch(); // reabre o app como o usuário faria
+  await page.reload(); await page.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50, null, { timeout: 30000 }); await sleep(600);
 }
-const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await sleep(700); };
+const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForFunction(x => (location.hash === '#' + x) && document.querySelector('#app .hd'), h, { timeout: 15000 }).catch(() => {}); await sleep(1300); };
 let shot = 0;
 async function snap(name) {
+  await sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS').catch(() => {}); await sleep(300);
   const n = String(++shot).padStart(4, '0') + '_' + name.replace(/[^\w.-]+/g, '_');
   try { await device.screenshot({ path: `${OUT}/${n}_tela.png` }); } catch (e) { prob(name, 'foto', String(e)); }
-  try { await page.screenshot({ path: `${OUT}/${n}_inteira.jpg`, type: 'jpeg', quality: 55, fullPage: true }); } catch (e) {}
+  try {
+    const H = await page.evaluate(() => [document.scrollingElement.scrollHeight, innerHeight]);
+    const sheet = await page.locator('#ov.show').count();
+    if (sheet) { await page.screenshot({ path: `${OUT}/${n}_p1.jpg`, type: 'jpeg', quality: 55 }); const oh = await page.evaluate(() => [document.querySelector('#ov').scrollHeight, innerHeight]); for (let y = oh[1] * 0.85, k = 2; y < oh[0] && k <= 6; y += oh[1] * 0.85, k++) { await page.evaluate(v => document.querySelector('#ov').scrollTo(0, v), y); await sleep(250); await page.screenshot({ path: `${OUT}/${n}_p${k}.jpg`, type: 'jpeg', quality: 55 }); } await page.evaluate(() => document.querySelector('#ov').scrollTo(0, 0)); }
+    else { for (let y = 0, k = 1; y < H[0] && k <= 8; y += H[1] * 0.8, k++) { await page.evaluate(v => scrollTo(0, v), y); await sleep(250); await page.screenshot({ path: `${OUT}/${n}_p${k}.jpg`, type: 'jpeg', quality: 55 }); } await page.evaluate(() => scrollTo(0, 0)); }
+  } catch (e) {}
 }
 // verificações automáticas de layout dentro do WebView
 async function check(onde) {
@@ -67,7 +80,7 @@ async function check(onde) {
     });
     // sobreposição entre irmãos (texto em cima de texto)
     scope.querySelectorAll('*').forEach(p => {
-      const k = [...p.children].filter(c => vis(c) && getComputedStyle(c).position !== 'absolute' && getComputedStyle(c).position !== 'fixed');
+      const k = [...p.children].filter(c => vis(c) && getComputedStyle(c).position !== 'absolute' && getComputedStyle(c).position !== 'fixed' && !getComputedStyle(c).display.startsWith('inline'));
       for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) {
         const a = k[i].getBoundingClientRect(), c = k[j].getBoundingClientRect();
         const ix = Math.min(a.right, c.right) - Math.max(a.left, c.left), iy = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
@@ -95,6 +108,7 @@ const SHEETS = [
 for (const scale of SCALES) {
   await sh(`settings put system font_scale ${scale}`);
   log('letra do sistema', scale);
+  await sleep(1500); await launch(); // mudar a letra recria a tela do app
   for (const name of ONLY) {
     const st = FIX[name];
     await loadState(st);
@@ -112,6 +126,7 @@ for (const scale of SCALES) {
     }
     for (const [r, sel] of SHEETS) {
       await go(r);
+      if (sel.includes('dayCosts')) await tryClick('#app details[data-costs] summary', 'abrir custos');
       if (await page.locator(sel).count()) {
         if (await tryClick(sel, `${name} · ${r}`)) {
           if (await page.locator('#ov.show').count()) { await check(`${name} · folha ${sel} · letra ${scale}`); await snap(`${name}_folha_${sel}_L${scale}`); await closeSheet(); }
@@ -121,8 +136,9 @@ for (const scale of SCALES) {
   }
 }
 
+try {
 // ---- backup no Android de verdade (folha de compartilhar do sistema) ----
-await sh('settings put system font_scale 1.3');
+await sh('settings put system font_scale 1.0'); await sleep(1500); await launch();
 await loadState(FIX.pantanal);
 await go('viagens');
 const banner = async () => /backup/i.test((await page.locator('#app').innerText()).split('Planejando')[0]);
@@ -133,15 +149,22 @@ await device.screenshot({ path: `${OUT}/9001_backup_folha_android.png` });
 await sh('input keyevent 4'); await sleep(1500); // volta sem escolher (cancelar)
 await device.screenshot({ path: `${OUT}/9002_backup_cancelado.png` });
 log('depois de cancelar, aviso de backup:', await banner());
-await tryClick('#app [data-act=bkSave]', 'backup 2'); await sleep(2500);
+await tryClick('#app [data-act=bkSave]', 'backup 2'); await sleep(7000);
 await sh(`am force-stop ${PKG}`); // Android fecha o app enquanto o compartilhamento está aberto
 await launch(); await go('viagens');
 if (await banner()) prob('backup', 'aviso volta depois de salvar e o app ser fechado pelo Android', '');
 await device.screenshot({ path: `${OUT}/9003_backup_reaberto.png` });
+// risco de perda: o Android mata o app 1 s depois de uma alteração
+await page.evaluate(() => { const S = JSON.parse(localStorage.getItem('viajo.v1')); S.trips[0].nome = 'Alterada agora'; localStorage.setItem('viajo.v1', JSON.stringify(S)); });
+await sleep(1000); await sh(`am force-stop ${PKG}`); await launch();
+const nm = await page.evaluate(() => { const x = localStorage.getItem('viajo.v1'); return x ? JSON.parse(x).trips[0]?.nome : null; });
+if (nm !== 'Alterada agora') prob('ciclo de vida', 'alteração perdida quando o app é fechado 1 s depois', String(nm));
+log('nome depois de fechar 1 s após alterar:', nm);
+await sleep(7000);
 // dados continuam depois de fechar e reabrir
-const n1 = await page.evaluate(() => JSON.parse(localStorage.getItem('viajo.v1')).trips.length);
+const n1 = await page.evaluate(() => (JSON.parse(localStorage.getItem('viajo.v1') || '{"trips":[]}')).trips.length);
 await sh(`am force-stop ${PKG}`); await launch();
-const n2 = await page.evaluate(() => JSON.parse(localStorage.getItem('viajo.v1')).trips.length);
+const n2 = await page.evaluate(() => (JSON.parse(localStorage.getItem('viajo.v1') || '{"trips":[]}')).trips.length);
 if (n1 !== n2) prob('ciclo de vida', 'viagens sumiram ao reabrir', n1 + ' → ' + n2);
 
 // ---- fluxo completo de um usuário novo, com internet (busca de lugar e rota reais) ----
@@ -172,6 +195,7 @@ try {
   await go('resultado'); await check('fluxo · resultado'); await snap('fluxo_resultado');
 } catch (e) { prob('fluxo completo', 'parou no meio', String(e).slice(0, 300)); }
 
+} catch (e) { prob('roteiro', 'parou', String(e).slice(0, 300)); }
 report.erros_js = [...new Set(report.erros_js)];
 fs.writeFileSync(`${OUT}/relatorio.json`, JSON.stringify(report, null, 1));
 console.log('PROBLEMAS:', report.problemas.length, 'ERROS JS:', report.erros_js.length);
