@@ -34,7 +34,7 @@ await sh('settings put system time_12_24 24').catch(() => {});
 await sh(`pm grant ${PKG} android.permission.ACCESS_COARSE_LOCATION`).catch(() => {});
 
 let page = null;
-async function launch() {
+async function launch1() {
   await sh(`am force-stop ${PKG}`);
   await sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
   await sleep(2500);
@@ -42,16 +42,20 @@ async function launch() {
   page = await wv.page();
   page.on('pageerror', e => report.erros_js.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) report.erros_js.push(m.text()); });
+  page.on('close', () => { page = null; });
   await page.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50, null, { timeout: 30000 });
   await sleep(500);
   return page;
+}
+async function launch() { // o emulador às vezes demora a entregar o WebView: tenta de novo antes de desistir
+  for (let k = 1; k <= 3; k++) { try { return await launch1(); } catch (e) { log('abrir o app falhou, tentativa', k, String(e).slice(0, 120)); await sleep(5000); if (k === 3) throw e; } }
 }
 async function loadState(state) {
   if (!page) await launch();
   await page.evaluate(s => { localStorage.clear(); if (s) localStorage.setItem('viajo.v1', s); }, state);
   await page.reload(); await page.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50, null, { timeout: 30000 }); await sleep(600);
 }
-const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForFunction(x => (location.hash === '#' + x) && document.querySelector('#app .hd'), h, { timeout: 15000 }).catch(() => {}); await sleep(1300); };
+const go = async h => { if (!page) { await launch(); } await page.evaluate(x => { location.hash = x; }, h); await page.waitForFunction(x => (location.hash === '#' + x) && document.querySelector('#app .hd'), h, { timeout: 15000 }).catch(() => {}); await sleep(1300); };
 let shot = 0;
 async function snap(name) {
   await sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS').catch(() => {}); await sleep(300);
