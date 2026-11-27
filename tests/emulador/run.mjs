@@ -10,7 +10,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const FIX = JSON.parse(fs.readFileSync('tests/emulador/fixtures.json', 'utf8'));
 const SCALES = (process.env.FONT_SCALES || '1.0,1.3').split(',').map(Number);
 const ONLY = process.env.FIXTURES ? process.env.FIXTURES.split(',') : Object.keys(FIX);
-const ROUTES = ['viagens', 'plano', 'roteiro', 'config', 'checklist', 'diario', 'resultado', 'acerto', 'carro'];
+const ROUTES = ['viagens', 'plano', 'roteiro', 'config', 'checklist', 'diario', 'resultado', 'acerto', 'perfil'];
 const report = { device: {}, problemas: [], erros_js: [], passos: [] };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => { console.log(...a); report.passos.push(a.join(' ')); };
@@ -76,6 +76,7 @@ async function check(onde) {
       if (b.right > W + 1 && !e.closest('.days,.tw,.chips,svg,.pb')) out.push(['passa da tela', txt(e) || e.tagName]);
       const s = getComputedStyle(e);
       if ((s.overflow === 'hidden' || s.overflowY === 'hidden') && s.whiteSpace !== 'nowrap' && e.scrollHeight > e.clientHeight + 3 && e.clientHeight > 0) out.push(['texto cortado', txt(e)]);
+      if (e.matches('.gauto')) { const tops = [...e.querySelectorAll(':scope > .f > .inp')].map(i => Math.round(i.getBoundingClientRect().top)); if (new Set(tops).size > 1 && tops.length > 1) { const r0 = e.getBoundingClientRect(); const rows = new Set([...e.children].map(c => Math.round(c.getBoundingClientRect().top))); if (rows.size === 1) out.push(['campos desalinhados', [...e.querySelectorAll('label')].map(l => l.textContent).join(' | ')]); } }
       if (e.matches('input.inp') && e.value && e.value.length <= 20 && e.scrollWidth > e.clientWidth + 1) out.push(['valor cortado no campo', (e.id || '') + ': ' + e.value]);
       if (e.matches('button,a.btn,[data-act]') && b.height < 32 && b.width > 0 && !e.closest('.days')) out.push(['alvo de toque pequeno (<32px)', txt(e)]);
     });
@@ -101,7 +102,7 @@ async function tryClick(sel, onde) {
 async function closeSheet() { if (await page.locator('#ov.show').count()) { await tryClick('#sheet [data-act=close]', 'fechar folha'); await sleep(300); } }
 const SHEETS = [
   ['plano', '#app [data-act=dest]'], ['plano', '#app [data-act=editStop]'], ['plano', '#app [data-act=leg]'], ['plano', '[data-act=dayCosts]'], ['plano', '[data-act=addStop]'],
-  ['roteiro', '[data-act=start]'], ['viagens', '[data-act=newTrip]'], ['viagens', '[data-act=backup]'], ['viagens', '[data-act=perfilCrit]'], ['viagens', '[data-act=casa]'], ['viagens', '[data-act=manual]'],
+  ['roteiro', '[data-act=start]'], ['viagens', '[data-act=newTrip]'], ['viagens', '[data-act=backup]'], ['plano', '[data-act=perfilCrit]'], ['config', '[data-act=casa]'], ['viagens', '[data-act=manual]'],
   ['diario', '[data-act=regNext]'], ['diario', '[data-act=reg][data-k=gasto]'], ['diario', '[data-act=reg][data-k=abastecer]'], ['diario', '[data-act=reg][data-k=pedagio]'], ['diario', '[data-act=reg][data-k=extra]'],
   ['diario', '[data-act=fech]'], ['diario', '[data-act=finish]'], ['diario', '[data-act=editReg]'], ['resultado', '[data-act=dayRep]'],
 ];
@@ -150,6 +151,9 @@ await device.screenshot({ path: `${OUT}/9001_backup_folha_android.png` });
 await sh('input keyevent 4'); await sleep(1500); // volta sem escolher (cancelar)
 await device.screenshot({ path: `${OUT}/9002_backup_cancelado.png` });
 log('depois de cancelar, aviso de backup:', await banner());
+if (!/O arquivo foi salvo\?/.test(await page.locator('#sheet').innerText().catch(() => ''))) prob('backup', 'depois de cancelar, não pergunta se o arquivo foi salvo', '');
+await tryClick('#sheet [data-act=close]', 'backup não'); await sleep(500);
+if (!(await banner())) prob('backup', 'respondeu Não e o aviso sumiu', '');
 await tryClick('#app [data-act=bkSave]', 'backup 2'); await sleep(7000);
 await sh(`am force-stop ${PKG}`); // Android fecha o app enquanto o compartilhamento está aberto
 await launch(); await go('viagens');
