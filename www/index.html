@@ -23,6 +23,8 @@ a{color:var(--a)}
 .hd h1{font:700 22px/1.15 'Oswald','Arial Narrow',sans-serif;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hd .grow{min-width:0}
 .hd .sub{font-size:13px;color:var(--mu)}
+.hd h1 .h2l{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:20px;line-height:1.15}
+.hd h1:has(.h2l){white-space:normal}
 .hd .grow{flex:1}
 .ttl{font-family:'Oswald','Arial Narrow',sans-serif;font-weight:700}
 .wrap{padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px}
@@ -74,14 +76,17 @@ textarea.inp{height:110px;padding:10px 14px;font-size:13px}
 .days button span{font-size:12px;font-weight:500}
 .days button span.dl{font-size:inherit;font-weight:700;white-space:nowrap;display:block}
 .days button.on{background:var(--a);border-color:var(--a);color:var(--ak)}
-.stop{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer}
+.stop{display:flex;align-items:flex-start;gap:12px;width:100%;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer}
+.stop .tc{display:flex;flex-direction:column;align-items:center;gap:4px;width:48px;flex:none}
+.stop .tc .dot{width:28px;height:28px}
+.stop .tc .t{min-width:0}
 .stop .xs{display:block;margin-top:1px}
 .stop{font-size:15px;line-height:1.3}
 .stop .t{min-width:46px;font-weight:700;font-size:14px;flex:none;white-space:nowrap}
 .dot{width:36px;height:36px;border-radius:18px;background:var(--ln);color:var(--a);display:flex;align-items:center;justify-content:center;flex:none}
 .leg{display:flex;align-items:center;gap:12px;padding:2px 0}
-.leg .sp{min-width:46px;flex:none}
-.leg .ln{width:36px;display:flex;justify-content:center;flex:none}
+.leg .sp{display:none}
+.leg .ln{width:48px;display:flex;justify-content:center;flex:none}
 .leg .ln i{width:2px;height:40px;background:repeating-linear-gradient(var(--a) 0 6px,transparent 6px 10px)}
 .maps{height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--bd2);color:var(--ink);font-size:13px;font-weight:600;display:flex;align-items:center;gap:4px;text-decoration:none;flex:none}
 .act{min-height:88px;padding:10px 4px;text-align:center;line-height:1.2;border-radius:16px;border:1px solid var(--ln);background:var(--card);font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer}
@@ -163,7 +168,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
 const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const brl0=v=>'R$ '+Math.round(+v||0).toLocaleString('pt-BR');
+const brl0=v=>'R$\u00a0'+Math.round(+v||0).toLocaleString('pt-BR');
 const nf=(v,d=0)=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pn=s=>{if(typeof s==='number')return s;s=String(s||'').trim().replace(/\s/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=parseFloat(s);return isNaN(n)?0:n};
 const fmin=m=>{if(m==null||isNaN(m))return '—';const neg=m<0;m=Math.abs(Math.round(m));const h=Math.floor(m/60),mm=m%60;return (neg?'−':'')+(h?h+'h'+String(mm).padStart(2,'0'):mm+' min')};
@@ -461,7 +466,7 @@ function destCard(t,c,di){const d=t.dias[di],s0=d.paradas[0],end=dayEnd(d),day=c
   if(!end){if(L)return `<div class="card sm mu">Dia ${di+1} sem destino definido no plano.</div>`;
     return `<button class="card sec" ${act} style="border-color:var(--a);text-align:left;cursor:pointer;width:100%"><div class="lbl">Dia ${di+1} · saindo de ${s0?.local?esc(s0.local):'— (defina antes o destino do dia '+di+')'}</div><div class="row ttl" style="font-size:21px;gap:8px"><span style="color:var(--a);display:flex">${ic('pin',22)}</span>${last&&t.dias.length>1?'Destino do dia ou volta para casa':'Para onde vocês vão hoje?'}</div><div class="sm mu">Comece pelo destino: o app calcula a rota e sugere paradas.</div></button>`}
   const dm=isDest(d),long=!dm&&isLong(day),df=diariaFalta(end);
-  return `<button class="card sec" ${act} style="text-align:left;width:100%;${L?'':'cursor:pointer'}"><div class="between"><span class="lbl">Dia ${di+1} · ${dm?'dia livre':end.tipo==='chegada'?'último dia':'deslocamento'}</span>${L?'':'<span class="xs" style="color:var(--a)">Alterar</span>'}</div><div class="ttl" style="font-size:21px">${dm?'Dia livre em '+esc(end.local):esc(short(s0?.local)||'—')+' → '+esc(end.local)}</div><div class="sm mu">${esc(pernBits(t,end).join(' · '))}${!dm&&day.km?' · '+nf(day.km)+' km · '+fmin(day.min):''}</div>${long?`<div class="sm up row" style="gap:6px">${ic('warn',16)}Dia longo: ${longTxt(day)}. Vale dividir?</div>`:''}</button>`}
+  return `<div class="card sec" style="gap:10px"><button ${act} style="all:unset;display:flex;flex-direction:column;gap:6px;${L?'':'cursor:pointer'}"><div class="between"><span class="lbl">Dia ${di+1} · ${dm?'dia livre':end.tipo==='chegada'?'último dia':'deslocamento'}</span>${L?'':'<span class="xs" style="color:var(--a)">Alterar</span>'}</div><div class="ttl" style="font-size:21px">${dm?'Dia livre em '+esc(end.local):esc(short(s0?.local)||'—')+' → '+esc(end.local)}</div>${long?`<div class="sm up row" style="gap:6px">${ic('warn',16)}Dia longo: ${longTxt(day)}. Vale dividir?</div>`:''}</button>${dayCostCard(t,c,di,true)}</div>`}
 /* custos do dia: mostra todo item que se aplica ao dia, inclusive R$ 0; valor de refeição não definido aparece em laranja */
 function costRows(t,c,di){const day=c.days[di],its=day.its,d=day.d,dm=isDest(d),end=dayEnd(d),m=meal(t);
   const fu=its.reduce((a,it)=>a+it.cc.combustivel,0),fl=its.reduce((a,it)=>a+it.fillL,0),hasDes=its.some(it=>it.pi>0&&has(it.p,'descanso')&&!has(it.p,'refeicao')&&it.p.lanche!==false),lan=its.reduce((a,it)=>a+it.lan,0),refs=its.filter(it=>it.pi>0&&has(it.p,'refeicao')),alm=refs.reduce((a,it)=>a+(it.p.tipo==='refeicao'?it.custo:0),0),almND=!alm&&refs.some(it=>it.p.custoAuto),cafe=its[0]?.cafe||dayMeals(t,di).cafe,jan=its.find(it=>it.jan)?.jan||dayMeals(t,di).jan;
@@ -477,15 +482,15 @@ function costRows(t,c,di){const day=c.days[di],its=day.its,d=day.d,dm=isDest(d),
   if(its.some(it=>it.p.tipo==='passeio')||day.cc.passeio)R.push(['Passeios',day.cc.passeio,'']);
   if(its.some(it=>it.p.tipo==='compras')||day.cc.outros)R.push(['Compras e outros',day.cc.outros,'']);
   return R}
-function dayCostCard(t,c,di){const day=c.days[di],dm=isDest(day.d)&&!(day.km>0),dmEst=day.its.some(it=>it.pi&&it.km>0&&!(+it.p.trecho?.min));const rows=costRows(t,c,di);const warn=rows.some(r=>r[3]);
-  return `<div class="card" style="padding:10px 14px">${dm?`<div class="between"><div><div class="xs mu">Dia livre · previsto do dia</div><div class="big">${brl0(day.plan)}</div></div></div>`:`<div class="g3"><div><div class="xs mu">Km do dia</div><div class="big">${nf(day.km)}</div></div><div><div class="xs mu">Ao volante${dmEst?' (estim.)':''}</div><div class="big">${dmEst?'≈':''}${fmin(day.min)}</div></div><div><div class="xs mu">Previsto do dia</div><div class="big">${brl0(day.plan)}</div></div></div>`}<details data-costs="${di}" style="margin-top:8px" ${ui.costsOpen===di?'open':''}><summary class="xs" style="color:var(--a);cursor:pointer;min-height:28px">Custos do dia${warn&&!t.lock?` <span style="color:var(--or)">· ${rows.filter(r=>r[3]).length} valor${rows.filter(r=>r[3]).length>1?'es':''} não definido${rows.filter(r=>r[3]).length>1?'s':''}</span>`:''}</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${rows.map(([l,v,w,bad])=>`<div class="between sm"><span>${l}${w?`<br><span class="xs ${bad?'':'mu'}" ${bad?'style="color:var(--or)"':''}>${esc(w)}</span>`:''}</span><b class="num">${brl0(v)}</b></div>`).join('')}<div class="between" style="border-top:1px solid var(--ln);padding-top:6px"><b>Total do dia</b><b>${brl0(day.plan)}</b></div>${t.lock?'':`<button class="btn o s" style="width:100%" data-act="dayCosts" data-i="${di}">${dm?'Café, almoço e jantar do dia':rows.some(r=>r[0]==='Pedágios')?'Pedágios, café e jantar do dia':'Café e jantar do dia'}</button>`}</div></details></div>`}
+function dayCostCard(t,c,di,inner){const day=c.days[di],dm=isDest(day.d)&&!(day.km>0),dmEst=day.its.some(it=>it.pi&&it.km>0&&!(+it.p.trecho?.min));const rows=costRows(t,c,di);const warn=rows.some(r=>r[3]);
+  return `<div ${inner?'style="border-top:1px solid var(--ln);padding-top:10px"':'class="card" style="padding:10px 14px"'}>${dm?`<div class="between"><div><div class="xs mu">Previsto do dia</div><div class="big">${brl0(day.plan)}</div></div></div>`:`<div class="g3"><div><div class="xs mu">Km do dia</div><div class="big">${nf(day.km)}</div></div><div><div class="xs mu">Ao volante${dmEst?' (estim.)':''}</div><div class="big">${dmEst?'≈':''}${fmin(day.min)}</div></div><div><div class="xs mu">Previsto do dia</div><div class="big">${brl0(day.plan)}</div></div></div>`}<details data-costs="${di}" style="margin-top:8px" ${ui.costsOpen===di?'open':''}><summary class="xs" style="color:var(--a);cursor:pointer;min-height:28px">Custos do dia${warn&&!t.lock?` <span style="color:var(--or)">· ${rows.filter(r=>r[3]).length} valor${rows.filter(r=>r[3]).length>1?'es':''} não definido${rows.filter(r=>r[3]).length>1?'s':''}</span>`:''}</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${rows.map(([l,v,w,bad])=>`<div class="between sm"><span>${l}${w?`<br><span class="xs ${bad?'':'mu'}" ${bad?'style="color:var(--or)"':''}>${esc(w)}</span>`:''}</span><b class="num">${brl0(v)}</b></div>`).join('')}<div class="between" style="border-top:1px solid var(--ln);padding-top:6px"><b>Total do dia</b><b>${brl0(day.plan)}</b></div>${t.lock?'':`<button class="btn o s" style="width:100%" data-act="dayCosts" data-i="${di}">${dm?'Café, almoço e jantar do dia':rows.some(r=>r[0]==='Pedágios')?'Pedágios, café e jantar do dia':'Café e jantar do dia'}</button>`}</div></details></div>`}
 /* nome do lugar de uma parada estimada: cidade estimada ou km do dia */
 function estLabel(d,p){if(/^Perto de /.test(p.local||''))return 'perto de '+p.local.slice(9);let km=0;for(let i=1;i<d.paradas.length;i++){km+=+d.paradas[i].trecho?.km||0;if(d.paradas[i]===p)break}return 'km ~'+nf(Math.round(p.kmDia||km))+' do dia'}
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.costs!=null)ui.costsOpen=d.open?+d.dataset.costs:null},true);
 function vPlano(){
   const t=T();if(!t)return hd('Plano')+noTrip();const c=calc(t),L=!!t.lock;
   if(ui.day>=t.dias.length)ui.day=0;const d=t.dias[ui.day],di=ui.day;
-  let h=hd('Plano',esc(t.nome)+' · '+t.dias.length+' dia'+(t.dias.length>1?'s':''),'',hbtn('roteiro','map','Roteiro')+hbtn('config','gear','Dados'));
+  let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,t.dias.length+' dia'+(t.dias.length>1?'s':'')+' · '+ddmm(t.inicio)+' a '+ddmm(t.fim),'',hbtn('roteiro','map','Roteiro')+hbtn('config','gear','Dados'));
   h+='<div class="wrap">';
   if(L)h+=lockBanner(t,c);
   h+=`<div class="days" role="tablist">${t.dias.map((x,i)=>{const n=dayPend(t,i).length;return `<button role="tab" aria-selected="${i===ui.day}" class="${i===ui.day?'on':''}" data-act="day" data-i="${i}"><span class="dl">Dia ${i+1}${n&&!L?`<i aria-label="${pendTxt(n)}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${i===ui.day?'currentColor':'var(--or)'};margin-left:4px;vertical-align:middle"></i>`:''}</span><span>${isDest(x)?'livre':wd(x.data)+' '+ddmm(x.data)}</span></button>`}).join('')}</div>`;
@@ -496,7 +501,7 @@ function vPlano(){
   h+=destCard(t,c,di);
   {const mu=dayMapsUrl(d),np=d.paradas.slice(1).filter(p=>p!==end&&!isEst(p)).length;if(mu&&(!isDest(d)||np))h+=`<a class="btn o s" style="width:100%" href="${mu}" target="_blank" rel="noopener">${ic('map',18)}Abrir o dia no Google Maps</a>`}
   const day=c.days[di],its=day.its;
-  if(end||its.length>1)h+=dayCostCard(t,c,di);
+  if(!end&&its.length>1)h+=dayCostCard(t,c,di);
   let tl='';its.forEach(it=>{const p=it.p;const prev=c.items[c.items.indexOf(it)-1];
     const same0=it.pi>0&&prev&&isDest(d)&&!(it.km>0)&&!(+p.trecho?.min);
     if(it.pi>0&&prev&&!same0){const tc=p.trecho?.terreno||'estrada';const hk=it.km>0||p.trecho?.ok;const ap=isEst(p)||isEst(prev.p);
@@ -505,17 +510,15 @@ function vPlano(){
     const own=it.cc.combustivel+it.custo+it.lan+(it.jan?.v||0);const right=own>0?brl0(own):'';
     const sub=[];
     if(p.tipo==='saida')sub.push(p.local?(p.why?`<span class="xs mu">Origem: ${esc(p.why)}</span>`:''):`<span class="xs up">${di>0?'Defina o destino do dia '+di:'Defina o ponto de partida'}</span>`);
-    if(isEnd&&p.tipo==='hospedagem')sub.push(`<span class="xs mu">${esc([...pernBits(t,p),it.jan?.v?'jantar '+brl0(it.jan.v):''].filter(Boolean).join(' · '))}</span>`);
-    if(est&&/^Perto de /.test(p.local||''))sub.push(`<span class="xs mu">local estimado</span>`);
-    if(it.fillL>0)sub.push(`<span class="xs mu">${it.repo?'Completar o tanque ao chegar: ':''}~${nf(it.fillL)} L${it.galL?` (${nf(it.galL)} L nos galões)`:''} · ${brl0(it.fuel)}</span>`);
-    if(it.lan)sub.push(`<span class="xs mu">Lanche ${brl0(it.lan)}</span>`);
+    if(isEnd&&p.tipo==='hospedagem'){const pb=pernBits(t,p),ht=(p.hosp||{}).tipo||'hotel';const pb2=pb.length>1?[(ht==='hotel'?'diária ':pb[0]+' ')+pb[1],...pb.slice(2)]:pb;sub.push(`<span class="xs mu">${esc([...pb2,it.jan?.v?'jantar '+brl0(it.jan.v):''].filter(Boolean).join(' · '))}</span>`)}
+    {const fl=[];if(it.fillL>0)fl.push(`${it.repo?'completar o tanque: ':''}${nf(it.fillL)} L${it.galL?` (${nf(it.galL)} L nos galões)`:''} ${brl0(it.fuel)}`);if(it.lan)fl.push('lanche '+brl0(it.lan));if(fl.length)sub.push(`<span class="xs mu">${fl.join(' · ')}</span>`)}
     if(p.nota&&!p.sug&&!isEst(p))sub.push(`<span class="xs mu" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.nota)}</span>`);
     const place=est?estLabel(d,p):(p.local||'—');
-    tl+=`<button class="stop" ${L?'':`data-act="editStop" data-id="${p.id}"`}><span class="t">${esc(p.hora||(isDest(d)?'':'--:--'))}</span><span class="dot">${ic(tp[2],18)}</span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600">${esc(stopTitle(p))}</span><span style="display:block;font-weight:500;${est?'color:var(--mu)':''}">${esc(place)}</span>${sub.filter(Boolean).join('')}</span><span class="ttl" style="font-size:16px;font-weight:500;white-space:nowrap;flex:none">${right}</span></button>`});
+    tl+=`<button class="stop" ${L?'':`data-act="editStop" data-id="${p.id}"`}><span class="tc"><span class="t">${esc(p.hora||(isDest(d)?'':'--:--'))}</span><span class="dot">${ic(tp[2],16)}</span></span><span style="flex:1;min-width:0"><span style="display:block;font-weight:700;color:var(--a)">${esc(stopTitle(p))}</span><span style="display:block;font-weight:500;${est?'color:var(--mu)':''}">${esc(place)}</span>${sub.filter(Boolean).join('')}</span><span class="ttl" style="font-size:16px;font-weight:500;white-space:nowrap;flex:none">${right}</span></button>`});
   h+=`<div>${tl}</div>`;
   if(!L&&!isDest(d)&&end){const sm=simulate(t),cr=sm.cr,sg=sm.sug.filter(x=>x.di===ui.day);ui.sugs=sg;const s0h=d.paradas[0]?.hora;
-  if(sg.length||!day.km||!s0h||(t.sugIgn||[]).length)h+=`<div class="card sec" id="sugs"><div class="between"><h2 class="st">Paradas sugeridas</h2><a class="sm" href="#" data-act="perfilCrit">Critérios</a></div>${s0h?'':'<div class="xs up"><b>Defina o horário da saída</b></div>'}${sg.length?sg.map((x,i)=>`<div style="border-top:1px solid var(--ln);padding-top:10px"><div class="row" style="flex-wrap:wrap;gap:8px"><b class="ttl" style="font-size:18px">≈${x.hora}</b><b>${x.pur.map(k=>EXN[k]).join(' + ')}</b></div><div class="sm mu">${x.kind==='new'?`Por volta do km ${nf(Math.round(x.kmDay))} do dia (cidade estimada).`:`Aproveitar a parada em ${esc(x.local)}`}</div>${x.moveFrom?`<div class="sm up">O almoço planejado em ${esc(x.moveLocal)} fica fora do horário e passa para cá.</div>`:''}<div class="row" style="gap:8px;margin-top:8px"><button class="btn s" data-act="sugOk" data-i="${i}">${x.kind==='new'?'Adicionar':'Juntar'}</button><button class="btn o s" data-act="sugNo" data-i="${i}">Ignorar</button></div></div>`).join('')+`<button class="btn" data-act="sugAll">Aceitar todas e ajustar horários</button>`:`<div class="sm">${day.km?'O roteiro deste dia já atende aos critérios.':'Informe os km até o destino para receber sugestões.'}</div>`}${(t.sugIgn||[]).length?`<a href="#" class="xs" data-act="sugReset">Restaurar sugestões ignoradas (${t.sugIgn.length})</a>`:''}</div>`}
-  if(!L&&end)h+=`<button class="btn o" data-act="addStop">${ic('plus')}${isDest(d)?'Adicionar passeio ou parada':'Adicionar parada no caminho'}</button>`;
+  h+=`<div class="card sec" id="sugs"><div class="between"><h2 class="st">Paradas</h2><a class="sm" href="#" data-act="perfilCrit">Critérios</a></div>${s0h?'':'<div class="xs up"><b>Defina o horário da saída</b></div>'}${sg.length?sg.map((x,i)=>`<div style="border-top:1px solid var(--ln);padding-top:10px"><div class="row" style="flex-wrap:wrap;gap:8px"><b class="ttl" style="font-size:18px">≈${x.hora}</b><b>${x.pur.map(k=>EXN[k]).join(' + ')}</b></div><div class="sm mu">${x.kind==='new'?`Por volta do km ${nf(Math.round(x.kmDay))} do dia (cidade estimada).`:`Aproveitar a parada em ${esc(x.local)}`}</div>${x.moveFrom?`<div class="sm up">O almoço planejado em ${esc(x.moveLocal)} fica fora do horário e passa para cá.</div>`:''}<div class="row" style="gap:8px;margin-top:8px"><button class="btn s" data-act="sugOk" data-i="${i}">${x.kind==='new'?'Adicionar':'Juntar'}</button><button class="btn o s" data-act="sugNo" data-i="${i}">Ignorar</button></div></div>`).join('')+`<button class="btn" data-act="sugAll">Aceitar todas e ajustar horários</button>`:`<div class="sm mu">${day.km?'Sem sugestões: o dia atende aos critérios.':'Informe os km até o destino para receber sugestões.'}</div>`}${(t.sugIgn||[]).length?`<a href="#" class="xs" data-act="sugReset">Restaurar sugestões ignoradas (${t.sugIgn.length})</a>`:''}<button class="btn o s" style="width:100%" data-act="addStop">${ic('plus')}Parada</button></div>`}
+  else if(!L&&end)h+=`<div class="card sec"><h2 class="st">Paradas</h2><button class="btn o s" style="width:100%" data-act="addStop">${ic('plus')}${isDest(d)?'Passeio ou parada':'Parada'}</button></div>`;
   if(!L&&end&&!isDest(d))setTimeout(()=>autoEst(t,di),50);
   if(!L)setTimeout(()=>fixCoordNames(t),60);
   return h+'</div>';
