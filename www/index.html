@@ -490,7 +490,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 function vPlano(){
   const t=T();if(!t)return hd('Plano')+noTrip();const c=calc(t),L=!!t.lock;
   if(ui.day>=t.dias.length)ui.day=0;const d=t.dias[ui.day],di=ui.day;
-  let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,t.dias.length+' dia'+(t.dias.length>1?'s':'')+' · '+ddmm(t.inicio)+' a '+ddmm(t.fim),'',hbtn('roteiro','map','Roteiro')+hbtn('config','gear','Dados'));
+  let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,'Plano · '+t.dias.length+' dia'+(t.dias.length>1?'s':'')+' · '+ddmm(t.inicio)+' a '+ddmm(t.fim),'',hbtn('roteiro','map','Roteiro')+hbtn('config','gear','Dados'));
   h+='<div class="wrap">';
   if(L)h+=lockBanner(t,c);
   h+=`<div class="days" role="tablist">${t.dias.map((x,i)=>{const n=dayPend(t,i).length;return `<button role="tab" aria-selected="${i===ui.day}" class="${i===ui.day?'on':''}" data-act="day" data-i="${i}"><span class="dl">Dia ${i+1}${n&&!L?`<i aria-label="${pendTxt(n)}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${i===ui.day?'currentColor':'var(--or)'};margin-left:4px;vertical-align:middle"></i>`:''}</span><span>${isDest(x)?'livre':wd(x.data)+' '+ddmm(x.data)}</span></button>`}).join('')}</div>`;
@@ -547,7 +547,7 @@ function nextAction(c){const evs=c.regs.filter(r=>(r.tipo==='chegada'||r.tipo===
 function nextStop(c,skipLivre){return c.items.find(it=>!c.ch[it.p.id]&&!(it.pi===0&&c.sa[it.p.id])&&!(skipLivre&&isDest(it.d)&&it.d.paradas.length<=2))}
 function vDiario(){
   const t=T();if(!t)return hd('Diário de bordo')+noTrip();const c=calc(t);const cd=curDay(t,c),F=t.fech||{};
-  let h=hd('Diário de bordo',esc(t.nome));h+='<div class="wrap">';
+  let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,'Diário · '+ddmm(t.inicio)+' a '+ddmm(t.fim));h+='<div class="wrap">';
   if(t.status==='concluida')h+=`<div class="alert ok">${ic('flag')}<div class="sm">Viagem concluída. Os números estão em Resultado. Você ainda pode corrigir registros.<br><button class="btn o s" style="margin-top:8px" data-act="reopen">Reabrir viagem</button></div></div>`;
   const na=nextAction(c),last=c.hods[c.hods.length-1];
   if(t.status==='plano')h+=`<div class="card sec" style="border-color:var(--a)"><div><div class="lbl">Pronto para sair?</div><div class="ttl" style="font-size:22px">${esc(c.items[0]?.p.local||'—')} · dia 1</div><div class="sm mu">Confira a checklist, anote o hodômetro e marque a saída.</div></div><button class="btn" data-act="startTrip">${ic('dep')}Iniciar viagem</button></div>`;
@@ -581,7 +581,7 @@ let chartData=null;
 function vResultado(){
   const t=T();if(!t)return hd('Resultado')+noTrip();const c=calc(t);const fim=t.status==='concluida';
   const part=!fim&&c.prog>=0&&c.prog<c.items.length-1;const BP=part?planNow(c,c.prog):c.totPlan,LIM=BP*(1+margOf(t)/100),KP=part?c.items[c.prog].cumKm:c.cumKm,GG=part?(+t.outros||0)*(c.cumKm?c.items[c.prog].cumKm/c.cumKm:(c.prog+1)/c.items.length):(+t.outros||0),PC=k=>(part?prevCat(c,k):c.pc[k])-(k==='outros'?GG:0);
-  let h=hd('Resultado',esc(t.nome)+(fim?' · concluída':c.regs.length?' · atualizado '+hhmm(c.regs[c.regs.length-1].ts):''),'',c.regs.length&&t.pessoas.length>1?hbtn('acerto','users','Acerto'):'');h+='<div class="wrap">';
+  let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,'Resultado'+(fim?' · concluída':c.regs.length?' · atualizado '+hhmm(c.regs[c.regs.length-1].ts):''),'',c.regs.length&&t.pessoas.length>1?hbtn('acerto','users','Acerto'):'');h+='<div class="wrap">';
   if(!c.regs.length)return h+`<div class="alert ok">${ic('book',22)}<div class="sm">Aparece depois da primeira saída no Diário. Previsto: <b>${brl0(c.totPlan)}</b> (limite ${brl0(c.limite)}).<br><a href="#diario">Ir para o Diário</a></div></div>`+planilhasCard(t)+'</div>';
   if(!fim){if(c.totReal>c.limite)h+=`<div class="alert"><span style="color:var(--or)">${ic('alert',22)}</span><div><div style="font-weight:700">Passou do orçamento total com margem</div><div class="sm">Gasto ${brl0(c.totReal)} contra limite de ${brl0(c.limite)}.</div></div></div>`;
     else if(BP&&c.totReal>BP){const top=CATS.map(([k,l])=>({l,d:c.rc[k]-PC(k)})).sort((a,b)=>b.d-a.d)[0];h+=`<div class="alert"><span style="color:var(--or)">${ic('alert',22)}</span><div><div style="font-weight:700">Gastos ${pctTxt(c.totReal,BP).replace('+','')} acima do previsto</div><div class="sm">${brl0(c.totReal-BP)} a mais até aqui${top&&top.d>0?', puxado por '+top.l.toLowerCase():''}. ${c.totReal<=LIM?'A margem de '+nf(margOf(t))+'% ainda cobre.':'Já passou da margem de '+nf(margOf(t))+'% para este ponto.'}</div></div></div>`}
