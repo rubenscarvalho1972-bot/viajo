@@ -117,6 +117,9 @@ td .xs{white-space:normal}td:first-child{white-space:normal}
 .grab{width:44px;height:5px;border-radius:3px;background:var(--bd2);margin:4px auto 10px}
 .sheet h2{font:700 22px/1.2 'Oswald','Arial Narrow',sans-serif;margin:0 0 12px}
 .sheet .fs{display:flex;flex-direction:column;gap:14px}
+.sfoot{position:sticky;bottom:0;z-index:2;display:flex;gap:10px;background:var(--bg);padding:10px 0 6px;margin-bottom:-6px;border-top:1px solid var(--ln);box-shadow:0 -10px 14px -10px rgba(0,0,0,.6)}
+.sfoot .btn{flex:1 1 0;min-width:0}
+.sfoot .btn[data-act=sheetOk]{flex:1.6 1 0}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabh,72px) + 14px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:30;display:none;max-width:90vw}
 .wa{background:#1F2A22;color:#E8EFE9;border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;white-space:pre-line}
 :root[data-ap=claro] .tabs a.on,:root[data-ap=claro] .tag[style*="--a"],:root[data-ap=claro] #marV{color:#8A5C00!important}
@@ -767,7 +770,7 @@ window.addEventListener('hashchange',()=>{const r=route();if(!ui.popping&&r!==la
 function goBack(fb){const to=hist.pop()||fb||'viagens';if(to===route()){render();return}ui.popping=true;location.hash=to}
 
 /* ---------- folha (sheet) ---------- */
-function openSheet(title,body,onSave,opts={}){ui.sheetSave=onSave;$('#sheet').innerHTML=`<div class="grab"></div><h2 id="shT">${title}</h2><div class="fs">${body}${onSave?`<button class="btn" data-act="sheetOk">${opts.ok||'Salvar'}</button>`:''}${opts.del?`<button class="btn d" data-act="sheetDel">${opts.delLabel||'Excluir'}</button>`:''}<button class="btn o" data-act="close">${opts.close||(onSave?'Cancelar':'Fechar')}</button></div>`;ui.sheetDel=opts.del||null;ui.sheetSync=opts.sync||null;$('#sheet').setAttribute('aria-labelledby','shT');$('#ov').classList.add('show');if(ui.sheetSync)ui.sheetSync();setTimeout(()=>{const f=$('#sheet input:not([type=hidden]),#sheet textarea');if(f&&!opts.nofocus)f.focus()},60)}
+function openSheet(title,body,onSave,opts={}){ui.sheetSave=onSave;$('#sheet').innerHTML=`<div class="grab"></div><h2 id="shT">${title}</h2><div class="fs">${body}${opts.del?`<button class="btn d" data-act="sheetDel">${opts.delLabel||'Excluir'}</button>`:''}<div class="sfoot"><button class="btn o" data-act="close">${opts.close||(onSave?'Cancelar':'Fechar')}</button>${onSave?`<button class="btn" data-act="sheetOk">${opts.ok||'Salvar'}</button>`:''}</div></div>`;ui.sheetDel=opts.del||null;ui.sheetSync=opts.sync||null;$('#sheet').setAttribute('aria-labelledby','shT');$('#ov').classList.add('show');if(ui.sheetSync)ui.sheetSync();setTimeout(()=>{const f=$('#sheet input:not([type=hidden]),#sheet textarea');if(f&&!opts.nofocus)f.focus()},60)}
 function closeSheet(){$('#ov').classList.remove('show');ui.sheetSave=null;ui.sheetDel=null}
 function toast(m){const e=$('#toast');e.textContent=m;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2400)}
 function confirmSheet(msg,fn,label='Confirmar'){openSheet('Tem certeza?',`<div class="mu">${esc(msg)}</div>`,()=>{fn();return true},{ok:label,nofocus:true})}
