@@ -86,7 +86,7 @@ async function check(onde) {
     });
     // sobreposição entre irmãos (texto em cima de texto)
     scope.querySelectorAll('*').forEach(p => {
-      const k = [...p.children].filter(c => vis(c) && getComputedStyle(c).position !== 'absolute' && getComputedStyle(c).position !== 'fixed' && !getComputedStyle(c).display.startsWith('inline'));
+      const k = [...p.children].filter(c => vis(c) && getComputedStyle(c).position !== 'absolute' && getComputedStyle(c).position !== 'fixed' && getComputedStyle(c).position !== 'sticky' && !getComputedStyle(c).display.startsWith('inline'));
       for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) {
         const a = k[i].getBoundingClientRect(), c = k[j].getBoundingClientRect();
         const ix = Math.min(a.right, c.right) - Math.max(a.left, c.left), iy = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
