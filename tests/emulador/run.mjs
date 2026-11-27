@@ -150,6 +150,9 @@ await device.screenshot({ path: `${OUT}/9001_backup_folha_android.png` });
 await sh('input keyevent 4'); await sleep(1500); // volta sem escolher (cancelar)
 await device.screenshot({ path: `${OUT}/9002_backup_cancelado.png` });
 log('depois de cancelar, aviso de backup:', await banner());
+if (!/O arquivo foi salvo\?/.test(await page.locator('#sheet').innerText().catch(() => ''))) prob('backup', 'depois de cancelar, não pergunta se o arquivo foi salvo', '');
+await tryClick('#sheet [data-act=close]', 'backup não'); await sleep(500);
+if (!(await banner())) prob('backup', 'respondeu Não e o aviso sumiu', '');
 await tryClick('#app [data-act=bkSave]', 'backup 2'); await sleep(7000);
 await sh(`am force-stop ${PKG}`); // Android fecha o app enquanto o compartilhamento está aberto
 await launch(); await go('viagens');
