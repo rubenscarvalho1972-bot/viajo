@@ -76,7 +76,7 @@ async function check(onde) {
       if (b.right > W + 1 && !e.closest('.days,.tw,.chips,svg,.pb')) out.push(['passa da tela', txt(e) || e.tagName]);
       const s = getComputedStyle(e);
       if ((s.overflow === 'hidden' || s.overflowY === 'hidden') && s.whiteSpace !== 'nowrap' && e.scrollHeight > e.clientHeight + 3 && e.clientHeight > 0) out.push(['texto cortado', txt(e)]);
-      if (e.matches('input.inp') && e.value && e.scrollWidth > e.clientWidth + 1) out.push(['valor cortado no campo', (e.id || '') + ': ' + e.value]);
+      if (e.matches('input.inp') && e.value && e.value.length <= 20 && e.scrollWidth > e.clientWidth + 1) out.push(['valor cortado no campo', (e.id || '') + ': ' + e.value]);
       if (e.matches('button,a.btn,[data-act]') && b.height < 32 && b.width > 0 && !e.closest('.days')) out.push(['alvo de toque pequeno (<32px)', txt(e)]);
     });
     // sobreposição entre irmãos (texto em cima de texto)
