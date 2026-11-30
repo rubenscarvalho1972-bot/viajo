@@ -179,18 +179,20 @@ if (n1 !== n2) prob('ciclo de vida', 'viagens sumiram ao reabrir', n1 + ' → ' 
 // ---- botão voltar do Android com uma janela aberta ----
 try {
   await loadState(FIX.exemplo_andamento); await go('diario');
-  await tryClick('#app [data-act=reg][data-k=gasto]', 'voltar'); await sleep(700);
+  const kb = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur()); await sleep(800); };
+  await tryClick('#app [data-act=reg][data-k=gasto]', 'voltar'); await sleep(700); await kb();
   await sh('input keyevent 4'); await sleep(1500);
   if (!page) { prob('voltar', 'o app fechou ao voltar com uma janela aberta', ''); await launch(); }
   else { const aberta = await page.locator('#ov.show').count(), h = await page.evaluate(() => location.hash); log('voltar com janela vazia: janela aberta', aberta, 'tela', h); if (aberta) prob('voltar', 'a janela continua aberta depois do voltar', h); if (h !== '#diario') prob('voltar', 'o voltar trocou a tela de baixo', h); }
-  await go('diario'); await tryClick('#app [data-act=reg][data-k=gasto]', 'voltar 2'); await sleep(700); await page.fill('#rValorG', '45');
+  await go('diario'); await tryClick('#app [data-act=reg][data-k=gasto]', 'voltar 2'); await sleep(700); await page.fill('#rValorG', '45'); await kb();
   await sh('input keyevent 4'); await sleep(1200);
   if (!(await page.locator('#ov.show').count())) prob('voltar', 'descartou o gasto digitado sem avisar', '');
-  await snap('voltar_aviso_dados'); await sh('input keyevent 4'); await sleep(1200);
-  if (await page.locator('#ov.show').count()) prob('voltar', 'o segundo voltar não fechou a janela', '');
+  await snap('voltar_aviso_dados'); await kb(); await sh('input keyevent 4'); await sleep(1200);
+  if (await page.locator('#ov.show').count()) { prob('voltar', 'o segundo voltar não fechou a janela', ''); await tryClick('#sheet [data-act=close]', 'voltar fechar'); }
   await go('plano'); await sleep(500); await sh('input keyevent 4'); await sleep(1500);
   if (page) log('voltar sem janela, do plano foi para', await page.evaluate(() => location.hash));
 } catch (e) { prob('voltar', 'teste parou', String(e).slice(0, 200)); }
+if (page && await page.locator('#ov.show').count().catch(() => 0)) await closeSheet();
 
 // ---- fluxo completo de um usuário novo, com internet (busca de lugar e rota reais) ----
 try {
