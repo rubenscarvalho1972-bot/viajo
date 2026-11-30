@@ -187,12 +187,14 @@ try {
   await go('diario'); await tryClick('#app [data-act=reg][data-k=gasto]', 'voltar 2'); await sleep(700); await page.fill('#rValorG', '45'); await kb();
   await sh('input keyevent 4'); await sleep(1200);
   if (!(await page.locator('#ov.show').count())) prob('voltar', 'descartou o gasto digitado sem avisar', '');
-  await snap('voltar_aviso_dados'); await kb(); await sh('input keyevent 4'); await sleep(1200);
+  await snap('voltar_aviso_dados');
+  await kb(); await sh('input keyevent 4'); await sleep(1200);
   if (await page.locator('#ov.show').count()) { prob('voltar', 'o segundo voltar não fechou a janela', ''); await tryClick('#sheet [data-act=close]', 'voltar fechar'); }
   await go('plano'); await sleep(500); await sh('input keyevent 4'); await sleep(1500);
   if (page) log('voltar sem janela, do plano foi para', await page.evaluate(() => location.hash));
 } catch (e) { prob('voltar', 'teste parou', String(e).slice(0, 200)); }
 if (page && await page.locator('#ov.show').count().catch(() => 0)) await closeSheet();
+await go('viagens');
 
 // ---- fluxo completo de um usuário novo, com internet (busca de lugar e rota reais) ----
 try {
