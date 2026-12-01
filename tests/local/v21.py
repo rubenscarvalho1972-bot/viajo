@@ -1,0 +1,45 @@
+import json
+from playwright.sync_api import sync_playwright
+R=[];ok=lambda n,c,x='':R.append((n,bool(c),x))
+F=json.load(open('/home/claude/viajo-repo/tests/emulador/fixtures.json'));U='file:///tmp/test.html'
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);pg=b.new_page(viewport={'width':360,'height':800},device_scale_factor=2);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.route('**/*',lambda r:r.abort() if r.request.url.startswith('http') else r.continue_())
+    W=lambda ms=300:pg.wait_for_timeout(ms)
+    pg.goto(U);pg.evaluate("s=>localStorage.setItem('viajo.v1',s)",F['pantanal']);pg.reload();W()
+    pg.evaluate("()=>{const S=__V.S();const t=__V.newTrip({nome:'Serra',inicio:'2027-05-01',fim:'2027-05-03'});S.trips.push(t);S.cur=t.id;t.preco=0}")
+    pg.goto(U+'#viagens');pg.goto(U+'#plano');W()
+    tx=pg.inner_text('#app')
+    ok('linha do previsto com a definir','Previsto' in tx and 'a definir' in tx,tx[:200])
+    ok('sem cartão Antes de planejar','Antes de planejar' not in tx)
+    ok('dia vazio com escolhas',pg.locator('[data-act=destMode][data-m=seguir]').count()==1)
+    pg.click('[data-act=falta]');W()
+    st=pg.inner_text('#sheet');ok('lista o que falta tem item da viagem e do dia','preço do combustível' in st and 'Dia 1' in st,st[:300])
+    pg.locator('#sheet [data-act=faltaGo][data-f=cPreco]').click();W(600)
+    ok('atalho leva ao campo do preço',pg.evaluate("location.hash")=='#config' and pg.evaluate("document.activeElement&&document.activeElement.id")=='cPreco')
+    pg.goto(U+'#plano');W();pg.click('[data-act=falta]');W()
+    pg.locator('#sheet [data-go="1"]').first.click();W(500)
+    ok('item do dia 2 abre o destino do dia 2','Dia 2' in (pg.inner_text('#sheet') if pg.locator('#ov.show').count() else ''),pg.inner_text('#sheet')[:80] if pg.locator('#ov.show').count() else 'fechado')
+    pg.click('#sheet [data-act=close]');W()
+    # dia 1: seguir viagem para Gramado
+    pg.evaluate("()=>{const b=[...document.querySelectorAll('[data-act=day]')][0];b.click()}");W()
+    pg.click('[data-act=destMode][data-m=seguir]');W(400)
+    pg.fill('#sLocal','Gramado (RS)');pg.fill('#sKm','115');pg.fill('#sMin','2:00');pg.click('#sheet [data-act=sheetOk]');W(500)
+    ok('saída sem hora mostra --:-- e uma pendência só',pg.locator('.stop .t').first.inner_text()=='--:--' and pg.inner_text('#app').count('horário de saída')==1,pg.locator('.stop .t').first.inner_text())
+    ok('cartão contínuo com próximo dia',pg.locator('.daycard').count()==1 and pg.locator('.daycard [data-act=day][data-i="1"]').count()==1)
+    # parada no meio divide os km
+    pg.locator('.daycard [data-act=addStop]').click();W()
+    pg.locator('#sheet .chips button',has_text='Refeição').first.click();pg.fill('#sHora','12:00');pg.fill('#sLocal','Novo Hamburgo (RS)');pg.fill('#sKm','40');pg.fill('#sMin','0:40');pg.click('#sheet [data-act=sheetOk]');W(500)
+    v=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return t.dias[0].paradas.map(p=>[p.tipo,p.trecho.km,p.trecho.min])}")
+    ok('parada no meio divide 115 em 40 + 75',[x[1] for x in v[1:]]==[40,75],v)
+    # dia 2: ficar
+    pg.click('.daycard [data-act=day][data-i="1"]');W()
+    ok('dia 2 oferece ficar em Gramado',pg.locator('[data-act=destMode][data-m=ficar]').count()==1 and 'Gramado' in pg.locator('[data-act=destMode][data-m=ficar]').inner_text())
+    pg.click('[data-act=destMode][data-m=ficar]');W(400);pg.click('#sheet [data-act=sheetOk]');W(500)
+    ok('dia livre criado',pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return t.dias[1].tipo}")=='destino')
+    pg.evaluate("()=>{const b=[...document.querySelectorAll('[data-act=day]')][2];b.click()}");W()
+    ok('último dia oferece voltar para casa',pg.locator('[data-act=destMode][data-m=casa]').count()==1)
+    pg.click('[data-act=goRot]');W();ok('previsto abre o Roteiro',pg.evaluate("location.hash")=='#roteiro')
+    ok('sem erros',not errs,errs);b.close()
+bad=[r for r in R if not r[1]]
+print(f'{len(R)-len(bad)}/{len(R)} ok' if not bad else '\n'.join('FALHOU: '+r[0]+' -> '+str(r[2]) for r in bad))
