@@ -6,7 +6,7 @@ U='file:///tmp/test.html'
 def T(pg):return pg.evaluate("()=>{const S=__V.S();return JSON.parse(JSON.stringify(S.trips.find(x=>x.id===S.cur)))}")
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    pg=b.new_page(viewport={'width':394,'height':853});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg=b.new_page(viewport={'width':394,'height':853});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.clock.set_system_time(__import__('datetime').datetime(2027,1,17,20,0))
     pg.route('**/*',lambda r:r.abort() if r.request.url.startswith('http') else r.continue_())
     W=lambda ms=350:pg.wait_for_timeout(ms)
     pg.goto(U);pg.evaluate("s=>localStorage.setItem('viajo.v1',s)",F['exemplo_andamento']);pg.goto(U+'#diario');pg.reload();W()
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     g=T(pg)['regs'][-1];ok('3 abastecimento dos galões salvo sem valor',g.get('galao') and g.get('valor')==0 and g.get('litros')==20,g)
     pg.click('[data-act=reg][data-k=abastecer]');W();pg.fill('#rPl','6.49');pg.fill('#rLit','80');pg.fill('#rValor','519,20');pg.fill('#rGalL','40');pg.click('#sheet [data-act=sheetOk]');W()
     g=T(pg)['regs'][-1];ok('7 preço com ponto vira 6,49 e galL guardado',abs(g.get('preco',0)-6.49)<1e-9 and g.get('galL')==40,g)
-    v=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);t.regs=t.regs.filter(r=>!(r.tipo==='gasto'&&r.cat==='combustivel'));t.regs.push({id:'a',tipo:'gasto',cat:'combustivel',valor:600,litros:90,galL:40,hod:1000,ts:'2027-01-16T08:00'});t.regs.push({id:'b',tipo:'gasto',cat:'combustivel',valor:0,litros:40,galao:true,hod:1300,ts:'2027-01-16T12:00',cheio:false});t.regs.push({id:'c',tipo:'gasto',cat:'combustivel',valor:300,litros:40,hod:1800,ts:'2027-01-16T18:00'});const c=__V.calc(t);return [c.consReal,c.litReal]}")
+    v=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);t.regs=t.regs.filter(r=>!(r.tipo==='gasto'&&r.cat==='combustivel'));t.regs.push({id:'a',tipo:'gasto',cat:'combustivel',valor:600,litros:90,galL:40,hod:1000,ts:'2027-01-16T08:00'});t.regs.push({id:'b',tipo:'gasto',cat:'combustivel',valor:0,litros:40,galao:true,hod:1300,ts:'2027-01-16T12:00',cheio:false});t.regs.push({id:'c',tipo:'gasto',cat:'combustivel',valor:300,litros:40,hod:1800,ts:'2027-01-16T18:00'});const c=__V.calc(t);t.regs=t.regs.filter(r=>!['a','b','c'].includes(r.id));return [c.consReal,c.litReal]}")
     ok('3 consumo: 800 km / (40 galão + 40 posto) = 10 km/l; comprados 130 L',abs(v[0]-10)<0.01 and abs(v[1]-130)<0.01,v)
     # 7. preço absurdo
     pg.click('[data-act=reg][data-k=abastecer]');W();pg.fill('#rPl','64,9');pg.fill('#rLit','10');pg.fill('#rValor','649');pg.click('#sheet [data-act=sheetOk]');W()
