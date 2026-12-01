@@ -1,0 +1,48 @@
+import json,math
+from playwright.sync_api import sync_playwright
+R=[];ok=lambda n,c,x='':R.append((n,bool(c),x))
+F=json.load(open('/home/claude/viajo-repo/tests/emulador/fixtures.json'));U='file:///tmp/test.html'
+def hv(a,b):
+    R_=6371;la1,la2=math.radians(a[0]),math.radians(b[0]);dl=la2-la1;dn=math.radians(b[1]-a[1])
+    return 2*R_*math.asin(math.sqrt(math.sin(dl/2)**2+math.cos(la1)*math.cos(la2)*math.sin(dn/2)**2))
+P=[(-31.2875,-51.0898),(-31.3,-51.05),(-31.33,-51.0),(-31.36,-50.96)];KM=round(sum(hv(P[i-1],P[i]) for i in range(1,4)),1)
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);pg=b.new_page(viewport={'width':380,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.route('**/*',lambda r:r.abort() if r.request.url.startswith('http') else r.continue_())
+    pg.goto(U);pg.evaluate("s=>localStorage.setItem('viajo.v1',s)",F['pantanal']);pg.reload();pg.wait_for_timeout(300)
+    # dia livre do pantanal (índice)
+    di=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return t.dias.findIndex((d,k)=>k>0&&d.tipo==='destino')}")
+    pg.goto(U+'#plano');pg.wait_for_timeout(300);pg.evaluate(f"()=>{{const b=[...document.querySelectorAll('[data-act=day]')][{di}];b&&b.click()}}");pg.wait_for_timeout(300)
+    pg.evaluate("()=>{const d=document.querySelector('details[data-costs]');d.open=true}");pg.wait_for_timeout(100)
+    ok('lápis nos custos e sem o botão antigo',pg.locator('[data-act=ceEdit]').count()>=2 and pg.locator('#app [data-act=dayCosts]').count()==0,pg.locator('[data-act=ceEdit]').count())
+    pg.locator('[data-act=ceEdit][data-k=almocoV]').first.click();pg.wait_for_timeout(300)
+    ok('campo abre na linha',pg.locator('#ceIn').count()==1 and 'Automático' in (pg.get_attribute('#ceIn','placeholder') or ''),pg.get_attribute('#ceIn','placeholder') if pg.locator('#ceIn').count() else '')
+    pg.fill('#ceIn','80');pg.keyboard.press('Enter');pg.wait_for_timeout(400)
+    v=pg.evaluate(f"()=>{{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return [t.dias[{di}].almocoV,__V.dayMeals(t,{di}).alm.v]}}")
+    ok('almoço do dia salvo (80)',v[0]==80 and v[1]==80,v)
+    pg.evaluate("()=>{const d=document.querySelector('details[data-costs]');d.open=true}");pg.locator('[data-act=ceEdit][data-k=almocoV]').first.click();pg.wait_for_timeout(300);pg.fill('#ceIn','');pg.keyboard.press('Enter');pg.wait_for_timeout(400)
+    v=pg.evaluate(f"()=>{{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return t.dias[{di}].almocoV}}")
+    ok('em branco volta ao automático',v is None,v)
+    # vamos cozinhar
+    pg.evaluate(f"()=>{{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);const e=__V.dayEnd(t.dias[{di}-1]);e.hosp=Object.assign({{}},e.hosp,{{tipo:'airbnb',valor:300}})}}");pg.goto(U+'#viagens');pg.goto(U+'#plano');pg.wait_for_timeout(300)
+    pg.evaluate(f"()=>{{const b=[...document.querySelectorAll('[data-act=day]')][{di}-1];b&&b.click()}}");pg.wait_for_timeout(300)
+    pg.locator('[data-act=dest]').first.click();pg.wait_for_timeout(400)
+    ok('chip Vamos cozinhar no Airbnb',pg.is_visible('.chips[data-name=hCoz] button'))
+    pg.click('.chips[data-name=hCoz] button');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(500)
+    v=pg.evaluate(f"()=>{{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);const a=__V.dayMeals(t,{di}-1),b2=__V.dayMeals(t,{di});return [a.jan.v,b2.cafe.v,b2.alm.v,b2.jan.v,b2.alm.why,!!__V.dayEnd(t.dias[{di}]).hosp.cozinha]}}")
+    ok('cozinhando: jantar, café, almoço e jantar do dia livre zerados (e marcado no dia livre)',v[:4]==[0,0,0,0] and 'cozinhando' in v[4] and v[5],v)
+    # GPX
+    pg.evaluate(f"()=>{{const b=[...document.querySelectorAll('[data-act=day]')][{di}];b&&b.click()}}");pg.wait_for_timeout(300)
+    pg.locator('[data-act=addStop]').first.click();pg.wait_for_timeout(300)
+    ok('botão Ler GPX',pg.locator('#sheet [data-act=gpxPick]').count()==1)
+    pg.set_input_files('#gpxF','/tmp/trilha.gpx');pg.wait_for_timeout(500)
+    ok('GPX preenche km',abs(float(pg.input_value('#sKm').replace('.','').replace(',','.'))-KM)<0.15,(pg.input_value('#sKm'),KM))
+    ok('GPX usa o tempo gravado (2:20)',pg.input_value('#sMin')=='2:20',pg.input_value('#sMin'))
+    ok('GPX marca off-road',pg.locator('#sheet .chips[data-name=sTer] button.on').get_attribute('data-v')=='offroad')
+    ok('GPX põe o fim da trilha no local',pg.input_value('#sLocal').startswith('-31.36'),pg.input_value('#sLocal'))
+    ok('mensagem do GPX','Trilha da Lagoa' in pg.inner_text('#geoMsg'),pg.inner_text('#geoMsg'))
+    open('/tmp/ruim.gpx','w').write('isto não é gpx');pg.set_input_files('#gpxF','/tmp/ruim.gpx');pg.wait_for_timeout(400)
+    ok('GPX inválido avisa','Não deu para ler' in pg.inner_text('#geoMsg'),pg.inner_text('#geoMsg'))
+    ok('sem erros',not errs,errs);b.close()
+bad=[r for r in R if not r[1]]
+print(f'{len(R)-len(bad)}/{len(R)} ok' if not bad else '\n'.join('FALHOU: '+r[0]+' -> '+str(r[2]) for r in bad))

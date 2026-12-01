@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="teste" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Trilha da Lagoa</name><trkseg>
+<trkpt lat="-31.2875" lon="-51.0898"><time>2027-01-03T09:00:00Z</time></trkpt>
+<trkpt lat="-31.3000" lon="-51.0500"><time>2027-01-03T09:40:00Z</time></trkpt>
+<trkpt lat="-31.3300" lon="-51.0000"><time>2027-01-03T10:30:00Z</time></trkpt>
+<trkpt lat="-31.3600" lon="-50.9600"><time>2027-01-03T11:20:00Z</time></trkpt>
+</trkseg></trk></gpx>
