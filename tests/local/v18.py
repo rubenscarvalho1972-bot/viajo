@@ -17,6 +17,10 @@ with sync_playwright() as p:
     ok('dia livre com anfitriões: almoço zero; em hotel continua',v and v[0]['v']==0 and v[1]['v']>0,v)
     v=pg.evaluate("()=>{const S=__V.S();const t=S.trips.find(x=>/Pantanal/.test(x.nome));const i=t.dias.findIndex((d,k)=>k>0&&d.tipo==='destino');if(i<0)return null;const pd=t.dias[i-1],e0=__V.dayEnd(pd);e0.local='Cidade Nova (MS)';delete e0.geo;__V.syncOrigins(t);return [__V.dayEnd(t.dias[i]).local,i]}")
     ok('dia livre acompanha o destino do dia anterior',v and v[0]=='Cidade Nova (MS)',v)
+    pg2=b.new_page();pg2.goto(U);pg2.evaluate("s=>localStorage.setItem('viajo.v1',s)",F['pantanal']);pg2.reload();pg2.wait_for_timeout(300)
+    pg2.evaluate("()=>{const S=__V.S();const t=__V.newTrip({nome:'Outra',inicio:'2027-12-22',fim:'2027-12-24'});S.trips.push(t);S.cur=t.id}");pg2.goto(U+'#plano');pg2.wait_for_timeout(300)
+    a1='vieram de' in pg2.inner_text('#app');pg2.goto(U+'#config');pg2.wait_for_timeout(300);pg2.click('[data-act=saveCfg]');pg2.wait_for_timeout(400);pg2.goto(U+'#plano');pg2.wait_for_timeout(300)
+    ok('Pronto em Dados confirma as refeições',a1 and 'vieram de' not in pg2.inner_text('#app'))
     ok('sem erros',not errs,errs);b.close()
 bad=[r for r in R if not r[1]]
 print(f'{len(R)-len(bad)}/{len(R)} ok' if not bad else '\n'.join('FALHOU: '+r[0]+' -> '+str(r[2]) for r in bad))
