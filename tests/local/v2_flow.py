@@ -1,4 +1,5 @@
 from playwright.sync_api import sync_playwright
+DEST="()=>{const a=document.querySelector('#app [data-act=dest]');if(a){a.click();return}const c=document.querySelector('#app [data-act=destMode][data-m=casa]')||document.querySelector('#app [data-act=destMode][data-m=seguir]');c&&c.click()}"
 import json,urllib.parse,math,re
 R=[];calls=[]
 def ok(n,c,i=''):R.append((n,bool(c),i))
@@ -41,7 +42,7 @@ with sync_playwright() as p:
     pg.goto('file:///home/claude/app/index.html#config');W();pg.fill('#mCafe','20');pg.fill('#mLan','10');pg.fill('#mAlm','50');pg.fill('#mJan','80');W(400)
     pg.goto('file:///home/claude/app/index.html#roteiro');W()
     # dia 1: destino Campo Grande, hotel
-    pg.goto('file:///home/claude/app/index.html#roteiro');W();pg.click('#app [data-act=goDay][data-i="0"]');W();pg.click('#app [data-act=dest]');W()
+    pg.goto('file:///home/claude/app/index.html#roteiro');W();pg.click('#app [data-act=goDay][data-i="0"]');W();pg.evaluate(DEST);W()
     ok('folha de destino: sem "voltar para casa" no dia 1',pg.locator('#sheet .chips[data-name=dModo] button[data-v=casa]').count()==0)
     pg.type('#sLocal','Campo Grande',delay=20);W(1900)
     pg.click('#geoList button >> nth=0');W(2600)
@@ -60,13 +61,13 @@ with sync_playwright() as p:
     ok('chegada prevista calculada',bool(e.get('hora')),e.get('hora'))
     ok('dia 2 sai do destino do dia 1',t['dias'][1]['paradas'][0]['local']==e['local'],t['dias'][1]['paradas'][0]['local'])
     # dia 2: ficar
-    pg.goto('file:///home/claude/app/index.html#roteiro');W();pg.click('#app [data-act=goDay][data-i="1"]');W();pg.click('#app [data-act=dest]');W()
+    pg.goto('file:///home/claude/app/index.html#roteiro');W();pg.click('#app [data-act=goDay][data-i="1"]');W();pg.evaluate(DEST);W()
     pg.click('#sheet .chips[data-name=dModo] button[data-v=ficar]');W(100)
     ok('ficar: copia o pernoite da noite anterior',pg.input_value('#hValor')=='400,00',pg.input_value('#hValor'))
     pg.click('[data-act=sheetOk]');W(400)
     s=st();d2=s['trips'][0]['dias'][1];ok('dia 2 vira dia no destino',d2.get('tipo')=='destino' and d2['paradas'][-1]['trecho']['km']==0,d2)
     # dia 3: voltar para casa (padrão sugerido)
-    pg.goto('file:///home/claude/app/index.html#roteiro');W();pg.click('#app [data-act=goDay][data-i="2"]');W();pg.click('#app [data-act=dest]');W()
+    pg.goto('file:///home/claude/app/index.html#roteiro');W();pg.click('#app [data-act=goDay][data-i="2"]');W();pg.evaluate(DEST);W()
     ok('último dia oferece voltar para casa',pg.locator('#sheet .chips[data-name=dModo] button[data-v=casa]').count()==1)
     pg.click('#sheet .chips[data-name=dModo] button[data-v=casa]');W(100)
     ok('voltar para casa esconde o pernoite',pg.locator('#hospBox').is_hidden())
