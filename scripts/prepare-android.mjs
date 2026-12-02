@@ -26,6 +26,21 @@ for (const p of ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION']) {
   if (!man.includes(`android.permission.${p}`)) man = man.replace('</manifest>', `    <uses-permission android:name="android.permission.${p}" />\n</manifest>`);
 }
 if (!man.includes('android.hardware.location.gps')) man = man.replace('</manifest>', '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>');
+// 2b) abrir arquivos .viajo pelo "Abrir" do WhatsApp/Arquivos (o Android vê o .viajo como arquivo genérico)
+if (!man.includes('application/octet-stream')) {
+  const re = /(<category android:name="android\.intent\.category\.LAUNCHER"\s*\/>\s*<\/intent-filter>)/;
+  if (!re.test(man)) throw new Error('intent-filter LAUNCHER não encontrado no AndroidManifest');
+  man = man.replace(re, `$1
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/json" />
+            </intent-filter>`);
+}
 write(manPath, man);
 
 // 3) ícones e tela de abertura (android-res/ sobrescreve os padrões do Capacitor)
