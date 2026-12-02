@@ -44,7 +44,6 @@ jobs:
         run: |
           npx cap add android
           node scripts/prepare-android.mjs
-          node scripts/ofuscar.mjs www/index.html
           npx cap sync android
 
       - name: Compilar e assinar
@@ -61,7 +60,7 @@ jobs:
 
       - name: Nomear o APK com a versão
         run: |
-          V=$(grep -oP 'versionName "\K[0-9.]+' android/app/build.gradle)
+          V=$(grep -oP "APPV='\K[0-9.]+" www/index.html)
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk "out/Viajo-v$V.apk"
           echo "V=$V" >> "$GITHUB_ENV"
