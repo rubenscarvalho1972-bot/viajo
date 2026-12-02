@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.goto(U);W()
     txt=pg.inner_text('#app')
     ok('tela inicial vazia mostra Perfil, Backup e Manual',('Perfil' in txt) and ('Backup' in txt) and ('Manual' in txt) and ('Tema' not in txt))
-    ok('tela inicial mostra versão','versão 0.9.23' in txt)
+    ok('tela inicial mostra versão','versão 0.9.24' in txt)
     ok('dica de cadastrar carro e casa','cadastre o carro e o endereço de casa' in txt)
     pg.click('#app .empty [data-act=backup]');W();pg.click('#sheet details summary');pg.fill('#bkIn',bk);pg.click('[data-act=bkPaste]');W();pg.click('[data-act=sheetOk]');W(400)
     s=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))
