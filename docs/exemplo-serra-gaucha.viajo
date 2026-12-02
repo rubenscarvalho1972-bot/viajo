@@ -1,0 +1,46 @@
+{
+  "app": "Viajô",
+  "tipo": "viagem",
+  "formato": "simples",
+  "viagem": {
+    "nome": "Serra Gaúcha (exemplo)",
+    "pessoas": 2,
+    "refeicoes": { "cafe": 30, "lanche": 25, "almoco": 70, "jantar": 90 },
+    "dias": [
+      {
+        "saida": "07:00",
+        "destino": "Gramado (RS)",
+        "paradas": [
+          { "tipo": "descanso", "local": "Posto Graal, Lages (SC)", "hora": "10:30" },
+          { "tipo": "refeicao", "local": "Vacaria (RS)", "hora": "12:30" }
+        ],
+        "pernoite": { "tipo": "hotel", "nome": "Pousada do Lago", "valor": 420, "cafe": true }
+      },
+      {
+        "livre": true,
+        "paradas": [
+          { "tipo": "passeio", "local": "Lago Negro, Gramado (RS)", "hora": "10:00", "custo": 0 },
+          { "tipo": "passeio", "local": "Snowland, Gramado (RS)", "hora": "14:00", "custo": 500, "nota": "Ingressos para 2" }
+        ],
+        "pernoite": { "tipo": "hotel", "nome": "Pousada do Lago", "valor": 420, "cafe": true }
+      },
+      {
+        "saida": "08:30",
+        "destino": "Cambará do Sul (RS)",
+        "terreno": "terra",
+        "paradas": [
+          { "tipo": "passeio", "local": "Cânion Itaimbezinho, Cambará do Sul (RS)", "hora": "11:00", "custo": 120, "terreno": "terra" }
+        ],
+        "pernoite": { "tipo": "airbnb", "nome": "Chalé no campo", "valor": 350, "cozinhar": true }
+      },
+      {
+        "saida": "08:00",
+        "volta_para_casa": true,
+        "paradas": [
+          { "tipo": "abastecimento", "local": "São José dos Ausentes (RS)", "hora": "09:30" },
+          { "tipo": "refeicao", "local": "Lages (SC)", "hora": "12:30" }
+        ]
+      }
+    ]
+  }
+}
