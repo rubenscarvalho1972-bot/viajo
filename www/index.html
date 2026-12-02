@@ -193,7 +193,7 @@ const TERR=[['estrada','Estrada'],['terra','Terra'],['offroad','Off-road']];
 const TERRN=Object.fromEntries(TERR);
 const COMBS=['Gasolina','Etanol','Flex','Diesel'];
 const KEY='viajo.v1';
-const APPV='0.9.25',APPD='30/11/2026';
+const APPV='0.9.26',APPD='30/11/2026';
 /* checklist genérica inicial: cada usuário edita grupos e itens e salva como a sua lista */
 const CK0=[['Documentos',['CNH','Documento do carro (CRLV)','RG ou documento com foto','Cartões e algum dinheiro','Reservas de hospedagem','Seguro e assistência 24 h (telefone anotado)']],['Carro',['Revisão em dia','Pneus calibrados e estepe','Óleo e água do radiador','Triângulo, macaco e chave de roda','Luzes e palhetas','Tag de pedágio']],['Bagagem',['Roupas','Remédios de uso contínuo','Kit de primeiros socorros','Carregadores e cabos','Higiene pessoal','Óculos de sol e protetor','Água e lanches para a estrada']]];
 
@@ -807,13 +807,35 @@ function shareSheet(t){const c=calc(t),f=t.dias.map(d=>dayEnd(d)).find(e=>e&&e.t
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const mesAno=d=>{d=d||today();const [y,m]=d.split('-');return MES[+m-1]+'/'+y};
-function parseTripFile(txt){txt=String(txt||'').trim();let j;try{j=JSON.parse(txt)}catch(e){throw new Error('Este arquivo não é uma viagem do Viajô.')}
+function parseTripFile(txt){txt=String(txt||'').trim().replace(/^\uFEFF/,'');/* resposta de IA: tira ``` e texto antes/depois do JSON */if(!/^\{/.test(txt)||/```/.test(txt)){const i=txt.indexOf('{'),k=txt.lastIndexOf('}');if(i>=0&&k>i)txt=txt.slice(i,k+1)}let j;try{j=JSON.parse(txt)}catch(e){throw new Error('Este arquivo não é uma viagem do Viajô.')}
   if(j&&(Array.isArray(j.trips)||(j.dados&&Array.isArray(j.dados.trips))))throw new Error('Este arquivo é um backup completo. Para ele use Backup → Restaurar.');
-  if(!j||j.tipo!=='viagem'||!j.viagem||!Array.isArray(j.viagem.dias)||!j.viagem.dias.length)throw new Error('Este arquivo não é uma viagem do Viajô.');return j}
+  if(j&&!j.viagem&&Array.isArray(j.dias))j={app:'Viajô',tipo:'viagem',viagem:j};/* IA às vezes manda só a viagem */
+  if(!j||(j.tipo&&j.tipo!=='viagem')||!j.viagem||!Array.isArray(j.viagem.dias)||!j.viagem.dias.length)throw new Error('Este arquivo não é uma viagem do Viajô.');
+  if(isSimple(j.viagem)){try{j.viagem=fromSimple(j.viagem);j.simples=true;j.comeca=j.comeca||'casa';const f=j.viagem.dias.map(d=>dayEnd(d)).find(e=>e&&e.tipo!=='chegada');j.primeiro=j.primeiro||(f?short(f.local):'')}catch(e){throw new Error('A viagem tem um erro: '+e.message)}}
+  else j.viagem=fixNative(j.viagem);return j}
+/* ---------- formato simples (para quem monta a viagem com outra IA): ver o guia "Formato .viajo" ---------- */
+const STOPK=['refeicao','descanso','abastecimento','passeio','compras'],HOSPK=['hotel','airbnb','camping','selvagem','posto','amigos'],TERK=['estrada','terra','offroad'];
+const aliasT={almoco:'refeicao',almoço:'refeicao',jantar:'refeicao',lanche:'descanso',cafe:'refeicao','café':'refeicao',refeição:'refeicao',posto:'abastecimento',abastecer:'abastecimento',combustivel:'abastecimento',passeio:'passeio',atracao:'passeio',atração:'passeio',supermercado:'compras',mercado:'compras'};
+const aliasH={pousada:'hotel',hostel:'hotel',casa:'airbnb',apartamento:'airbnb',familia:'amigos','família':'amigos',parentes:'amigos','camping selvagem':'selvagem'};
+const aliasR={'off-road':'offroad',offroad:'offroad',trilha:'offroad',terra:'terra','chão':'terra',estrada:'estrada',asfalto:'estrada'};
+const normK=(v,ok,al,def)=>{const k=String(v||'').trim().toLowerCase();return ok.includes(k)?k:al[k]||def};
+const normH=v=>{const m=String(v||'').trim().match(/^(\d{1,2})\s*[:h]\s*(\d{2})?$/i);if(!m)return '';const h=+m[1],mi=+(m[2]||0);return h<24&&mi<60?pad(h)+':'+pad(mi):''};
+const numOr=(v,d)=>{const n=typeof v==='number'?v:pn(String(v==null?'':v));return isFinite(n)&&n>=0?n:d};
+function isSimple(x){return x.formato==='simples'||!x.dias.some(d=>Array.isArray(d.paradas)&&d.paradas.some(p=>p&&p.tipo==='saida'))}
+function fromSimple(x){const dias=x.dias.map((d,i)=>{if(!d||typeof d!=='object')throw new Error('o dia '+(i+1)+' está vazio');const ps=[{id:uid(),tipo:'saida',hora:normH(d.saida),local:'',custo:0,nota:'',trecho:{km:0,min:0,terreno:'estrada'},auto:true}];
+    (Array.isArray(d.paradas)?d.paradas:[]).forEach(q=>{if(!q||!q.local)return;const tp=normK(q.tipo,STOPK,aliasT,'passeio');const o={id:uid(),tipo:tp,hora:normH(q.hora),local:String(q.local).trim(),nota:String(q.nota||q.obs||'').trim(),trecho:{km:numOr(q.km,0),min:0,terreno:normK(q.terreno,TERK,aliasR,'estrada')}};if(q.custo!=null&&q.custo!==''){o.custo=numOr(q.custo,0)}else if(tp==='refeicao'){o.custo=0;o.custoAuto=true}else o.custo=0;if(q.endereco)o.addr=String(q.endereco).trim();ps.push(o)});
+    const out={id:uid(),data:/^\d{4}-\d{2}-\d{2}$/.test(d.data||'')?d.data:'',paradas:ps};const last=i===x.dias.length-1;
+    if(d.volta_para_casa||d.voltaParaCasa||(last&&!d.destino&&!d.livre&&!d.pernoite)){ps.push({id:uid(),tipo:'chegada',local:'Casa',custo:0,nota:'',trecho:{km:numOr(d.km,0),min:0,terreno:normK(d.terreno,TERK,aliasR,'estrada')}})}
+    else{const h=d.pernoite||{};const ht=normK(h.tipo,HOSPK,aliasH,'hotel');const e={id:uid(),tipo:'hospedagem',local:String(d.destino||'').trim(),nota:'',custo:0,trecho:{km:numOr(d.km,0),min:0,terreno:normK(d.terreno,TERK,aliasR,'estrada')},hosp:{tipo:ht,nome:String(h.nome||'').trim(),end:String(h.endereco||h.end||'').trim(),valor:HDEF[ht].pay?numOr(h.valor,0):0,cafe:(ht==='hotel'||ht==='airbnb')&&(h.cafe!=null?!!h.cafe:ht==='hotel')}};if(ht==='airbnb'&&(h.cozinhar||h.cozinha))e.hosp.cozinha=true;if(ht==='camping'&&h.por==='pessoa')e.hosp.por='pessoa';if(e.hosp.end)e.addr=e.hosp.end;
+      if(d.livre){out.tipo='destino';e.trecho={km:0,min:0,terreno:'estrada'}}else if(!e.local)throw new Error('o dia '+(i+1)+' não tem destino');ps.push(e)}
+    return out});
+  return {nome:String(x.nome||'Viagem').trim().slice(0,60),pessoas:Array.from({length:Math.max(1,Math.min(20,numOr(x.pessoas,2)||2))},(_,i)=>'Pessoa '+(i+1)),margem:numOr(x.margem,10),preco:numOr(x.preco_combustivel,6),moedas:[],pedagios:0,outros:0,status:'plano',dias,regs:[],v2:1,simples:true,...(x.refeicoes&&typeof x.refeicoes==='object'?{refeicao:Object.assign({},MEAL,Object.fromEntries(Object.entries(x.refeicoes).filter(([k,v])=>k in MEAL).map(([k,v])=>[k,numOr(v,MEAL[k])])))}:{})}}
+/* arquivo no formato do app, mas talvez mexido à mão ou por IA: completa ids e tipos */
+function fixNative(x){x.dias=(x.dias||[]).filter(d=>d&&typeof d==='object').map(d=>{d.id=d.id||uid();d.paradas=(Array.isArray(d.paradas)?d.paradas:[]).filter(p=>p&&typeof p==='object').map(p=>{p.id=p.id||uid();if(!TIPOS.some(z=>z[0]===p.tipo))p.tipo='passeio';p.local=String(p.local||'');if(p.hora&&!normH(p.hora))p.hora='';p.trecho=Object.assign({km:0,min:0,terreno:'estrada'},p.trecho||{});p.trecho.terreno=normK(p.trecho.terreno,TERK,aliasR,'estrada');if(p.hosp&&!HDEF[p.hosp.tipo])p.hosp.tipo='hotel';return p});return d});if(!x.dias.length)throw new Error('Este arquivo não é uma viagem do Viajô.');return x}
 function impSheet(v){const x=v.viagem,ends=x.dias.map(d=>dayEnd(d)).filter(Boolean),rota=[...new Set(ends.map(e=>e.tipo==='chegada'?'Casa':short(e.local)))].slice(0,4).join(' → ');const fc=v.primeiro||'';ui.imp=v;
   const d0=x.inicio&&x.inicio>=today()?x.inicio:today();
   openSheet('Importar viagem',`<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:4px"><div style="font-size:18px;font-weight:700">${esc(x.nome||'Viagem')}</div><div class="sm mu">${x.dias.length} dias${rota?' · '+esc(rota):''}</div>${v.precos?`<div class="sm mu">Preços de ${mesAno(v.precos)}</div>`:''}</div>${fld('impIni','Data de início',d0,'date')}${fc?`<div class="sect">Saída</div>${chips('impStart',[['casa','Da minha casa'],['dest','Em '+fc]],v.comeca==='dest'?'dest':'casa')}`:''}<div class="between" style="align-items:center"><span>Pessoas</span><div class="row" style="gap:8px"><button type="button" class="ib o" style="background:#2C2C2C;color:var(--ink)" data-act="impN" data-d="-1" aria-label="Menos">${ic('minus')}</button><b id="impN" style="font-size:20px;min-width:28px;text-align:center">${(x.pessoas||[]).length||2}</b><button type="button" class="ib" data-act="impN" data-d="1" aria-label="Mais">${ic('plus')}</button></div></div><div class="sm mu">A viagem entra na sua lista. Suas outras viagens não mudam.</div>`,
-  ()=>{const ini=val('impIni');if(!ini){toast('Informe a data de início');return false}const t=tripImport(v,ini,chipVal('impStart')||'casa',+$('#impN').textContent||1);S.trips.unshift(t);S.cur=t.id;ui.day=0;save();setTimeout(()=>{location.hash='viagens';render();toast('Viagem importada. Confira os preços.')},0);return true},{ok:'Importar',okIcon:'imp',nofocus:true})}
+  ()=>{const ini=val('impIni');if(!ini){toast('Informe a data de início');return false}const t=tripImport(v,ini,chipVal('impStart')||'casa',+$('#impN').textContent||1);S.trips.unshift(t);S.cur=t.id;ui.day=0;save();setTimeout(()=>{location.hash='viagens';render();toast('Viagem importada. Confira os preços.');routeMissing(t)},0);return true},{ok:'Importar',okIcon:'imp',nofocus:true})}
 function tripImport(v,ini,start,n){const t=JSON.parse(JSON.stringify(v.viagem));t.id=uid();t.importada=true;t.status='plano';t.regs=[];delete t.lock;delete t.np;t.pessoas=Array.from({length:Math.max(1,n)},(_,i)=>'Pessoa '+(i+1));t.moedas=Array.isArray(t.moedas)?t.moedas:[];
   
   /* sai da casa de quem importa, ou começa direto no primeiro destino */
@@ -821,7 +843,15 @@ function tripImport(v,ini,start,n){const t=JSON.parse(JSON.stringify(v.viagem));
   else{t.origem=S.casa?'casa':'outro';const p0=t.dias[0]?.paradas[0];if(p0){delete p0.geo;delete p0.addr;p0.local=S.casa?'Casa':(p0.local||'Casa');p0.why='casa';p0.auto=true}const p1=t.dias[0]?.paradas[1];if(p1&&p1.trecho)p1.trecho.conf=true;const L=t.dias[t.dias.length-1],eL=dayEnd(L);if(eL&&eL.tipo==='chegada'){delete eL.geo;delete eL.addr;eL.local='Casa';if(eL.trecho)eL.trecho.conf=true}}
   /* datas a partir do início escolhido */
   const base=new Date(ini+'T12:00');t.dias.forEach((d,i)=>{const x=new Date(base);x.setDate(base.getDate()+i);d.data=`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`});t.inicio=t.dias[0].data;t.fim=t.dias[t.dias.length-1].data;
-  normTrip(t);try{migrate(t);migrate3(t)}catch(e){}syncOrigins(t);calc(t);return t}
+  normTrip(t);try{migrate(t);migrate3(t)}catch(e){}syncOrigins(t);
+  {const o=originDay1(t);t.dias.forEach(d=>{const e=dayEnd(d);if(e&&e.tipo==='chegada'&&e.local==='Casa'){e.addr=o.addr||'';if(o.geo)e.geo=o.geo}if(e&&e.hosp)e.custo=hospCost(t,e)})}
+  calc(t);return t}
+
+/* calcula pelo mapa os trechos sem km (viagem importada ou montada por IA), um por vez */
+async function routeMissing(t){if(!t||t.lock)return;const L=[];t.dias.forEach((d,di)=>d.paradas.forEach((p,i)=>{if(i===0)return;const tr=p.trecho||{};if(isDest(d)&&p===dayEnd(d)&&d.paradas.length<=2)return;if(!(+tr.km>0)||tr.conf)L.push([di,d,p,d.paradas[i-1]])}));if(!L.length)return;
+  let okN=0,bad=0;for(let k=0;k<L.length;k++){const [di,d,p,prev]=L[k];if(!t.dias.includes(d)||!d.paradas.includes(p))continue;toast('Calculando rotas pelo mapa: '+(k+1)+' de '+L.length+'…');
+    try{const a=await ensureGeo(t,prev),b=await ensureGeo(t,p);const r=await roadRoute(a,b,di);p.trecho=Object.assign({},p.trecho,{km:r.km,min:r.min,ok:true});delete p.trecho.conf;okN++;syncOrigins(t)}catch(e){bad++}await new Promise(r=>setTimeout(r,250))}
+  calc(t);save();render();toast(bad?`Rotas: ${okN} calculadas, ${bad} sem rota. Confira os trechos marcados no Plano.`:`Rotas calculadas (${okN} trechos).`)}
 /* ---------- checklist ---------- */
 const ckModel=()=>{if(!S.ckModel)S.ckModel=CK0.map(([n,it])=>({id:uid(),nome:n,itens:it.map(x=>({id:uid(),t:x}))}));return S.ckModel};
 const ckOf=t=>{if(!t.ck)t.ck={grupos:ckModel().map(g=>({id:uid(),nome:g.nome,itens:g.itens.map(i=>({id:uid(),t:i.t,ok:false}))}))};return t.ck};
