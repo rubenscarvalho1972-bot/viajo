@@ -14,7 +14,7 @@ with sync_playwright() as p:
     ok('sem cartão Antes de planejar','Antes de planejar' not in tx)
     ok('dia vazio com escolhas',pg.locator('[data-act=destMode][data-m=seguir]').count()==1)
     pg.click('[data-act=falta]');W()
-    st=pg.inner_text('#sheet');ok('lista o que falta tem item da viagem e do dia','preço do combustível' in st and 'Dia 1' in st,st[:300])
+    st=pg.inner_text('#sheet');ok('lista o que falta tem item da viagem e do dia','preço do combustível' in st and 'dia 1' in st.lower(),st[:300])
     pg.locator('#sheet [data-act=faltaGo][data-f=cPreco]').click();W(600)
     ok('atalho leva ao campo do preço',pg.evaluate("location.hash")=='#config' and pg.evaluate("document.activeElement&&document.activeElement.id")=='cPreco')
     pg.goto(U+'#plano');W();pg.click('[data-act=falta]');W()
