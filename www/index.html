@@ -299,7 +299,7 @@ function geoConfLater(){clearTimeout(geoCT);geoCT=setTimeout(geoConf,900)}
 async function geoConf(){const box=$('#geoConf');if(!box)return;const st=ui.formStop,onde=val('sLocal').trim();let pt=ui.geoPick||null,src='';
   if(!pt&&st&&st.geo&&(onde===(st.addr||'')))pt=st.geo;
   if(!pt&&onde){box.innerHTML='';box.dataset.far='';return}
-  if(!pt){const nm=val('sNome').trim();if(nm.length<3||/a definir/i.test(nm)){box.innerHTML=`<div class="xs mu" style="margin-top:2px">Sem lugar no mapa: o trecho usa o km informado.</div>`;box.dataset.far='';return}
+  if(!pt){const nm=val('sNome').trim();if(nm.length<3||/a definir/i.test(nm)){box.innerHTML=$('#locHint')?'':`<div class="xs mu" style="margin-top:2px">Sem lugar no mapa: o trecho usa o km informado.</div>`;box.dataset.far='';return}
     try{const r=await geoSearch(nm,ui.formPrev?.geo);if(!$('#geoConf')||val('sNome').trim()!==nm||val('sLocal').trim())return;pt=r[0]||null;src='nome'}catch(e){box.innerHTML='';return}
     if(!pt){box.innerHTML=`<div class="xs mu" style="margin-top:2px">"${esc(nm)}" não está no mapa: informe a cidade ou as coordenadas em "Onde fica".</div>`;box.dataset.far='';return}}
   const lbl=pt.city||(isCoordName(pt.label||'')?'':pt.label)||'';const fc=farOf(pt);const km=fc?nf(Math.round(fc.d1))+' km em linha reta da parada anterior':'';
