@@ -789,7 +789,7 @@ document.addEventListener('change',e=>{if(e.target.id!=='tripFile')return;const 
 document.addEventListener('change',e=>{if(e.target.id!=='bkFile')return;const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const txt=rd.result;try{parseBackup(txt)}catch(err){toast(err.message);return}confirmSheet('Restaurar "'+f.name+'"? Os dados atuais deste celular serão substituídos.',()=>{doRestore(txt)},'Restaurar')};rd.onerror=()=>toast('Não deu para ler o arquivo');rd.readAsText(f)});
 
 /* ---------- uma viagem em arquivo .viajo: compartilhar e importar (o backup continua sendo tudo) ---------- */
-function tripExport(t,start){const x=JSON.parse(JSON.stringify(t));['regs','_sync','ck','sugIgn','refeicaoDe','lock','importada','exemplo','origemGeo'].forEach(k=>delete x[k]);x.status='plano';x.pessoas=x.pessoas.map((_,i)=>'Pessoa '+(i+1));delete x.np;
+function tripExport(t,start){const x=JSON.parse(JSON.stringify(t));/* a rota guardada tem o ponto exato de saída (a casa): o app recalcula */(x.dias||[]).forEach(d=>delete d.rota);(x.extras||[]).forEach(d=>delete d.rota);['regs','_sync','ck','sugIgn','refeicaoDe','lock','importada','exemplo','origemGeo'].forEach(k=>delete x[k]);x.status='plano';x.pessoas=x.pessoas.map((_,i)=>'Pessoa '+(i+1));delete x.np;
   const casa=(t.origem||'casa')==='casa';if(casa)delete x.origemTxt;
   x.dias.forEach((d,di)=>d.paradas.forEach((p,pi)=>{if(p.hosp){delete p.hosp.tel;delete p.hosp.cod;if(p.hosp.tipo==='amigos'){delete p.hosp.end;delete p.hosp.nome}}
     if(p.tipo==='chegada'||p.why==='casa'||(casa&&di===0&&pi===0)){delete p.addr;delete p.geo;p.local='Casa'}}));

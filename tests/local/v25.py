@@ -13,6 +13,7 @@ with sync_playwright() as p:
     ok('sem nomes dos participantes','Ana Lúcia' not in txt and 'Rubens' not in txt and 'Guega' not in txt)
     ok('sem endereço de casa','Rua das Acácias' not in txt and 'Chapecó' not in txt.split('"local"')[0] if False else 'Rua das Acácias' not in txt)
     ok('sem endereço da família','Palmeiras' not in txt)
+    ok('sem a rota guardada (ponto exato de casa)','"rota"' not in txt and '-27.10323' not in txt)
     ok('sem diário, telefone e reserva','"regs"' not in txt and '"tel"' not in txt and '"cod"' not in txt)
     ok('original intacto',pg.evaluate("()=>__V.S().trips.find(t=>/Férias/.test(t.nome)).pessoas.includes('Rubens')"))
     n0=pg.evaluate("()=>__V.S().trips.length")
