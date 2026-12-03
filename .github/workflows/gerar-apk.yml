@@ -43,6 +43,7 @@ jobs:
       - name: Criar projeto Android
         run: |
           npx cap add android
+          bash scripts/baixar-letras.sh
           node scripts/prepare-android.mjs
           npx cap sync android
 

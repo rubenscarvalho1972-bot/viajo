@@ -49,6 +49,7 @@ jobs:
         run: |
           node -e "const fs=require('fs'),f='capacitor.config.json',c=JSON.parse(fs.readFileSync(f));c.android=Object.assign(c.android||{},{webContentsDebuggingEnabled:true});fs.writeFileSync(f,JSON.stringify(c,null,2))"
           npx cap add android
+          bash scripts/baixar-letras.sh
           node scripts/prepare-android.mjs
           npx cap sync android
           cd android && ./gradlew assembleDebug --no-daemon

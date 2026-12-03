@@ -18,8 +18,8 @@ with sync_playwright() as p:
     pg.goto(U);W()
     txt=pg.inner_text('#app')
     ok('tela inicial vazia mostra Perfil, Backup e Manual',('Perfil' in txt) and ('Backup' in txt) and ('Manual' in txt) and ('Tema' not in txt))
-    ok('tela inicial mostra versão','versão 0.9.28' in txt)
-    ok('dica de cadastrar carro e casa','cadastre o carro e o endereço de casa' in txt)
+    ok('versão saiu do topo da tela inicial','versão 0.9' not in txt)
+    ok('sem a dica repetida de cadastrar carro e casa','cadastre o carro e o endereço de casa' not in txt)
     pg.click('#app .empty [data-act=backup]');W();pg.click('#sheet details summary');pg.fill('#bkIn',bk);pg.click('[data-act=bkPaste]');W();pg.click('[data-act=sheetOk]');W(400)
     s=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))
     ok('restaurar backup sem criar viagem',s['trips'][0]['nome']=='Pantanal 2027')
@@ -29,7 +29,9 @@ with sync_playwright() as p:
     s=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"));locs=[x['local'] for x in s['trips'][0]['dias'][0]['paradas']]
     ok('paradas antigas recebem a cidade estimada',sum(1 for l in locs if l.startswith('Perto de'))==3,locs)
     tx=pg.inner_text('#app');ok('estimadas mostram perto de',tx.count('perto de')>=3,tx[:800])
-    ok('logo 5.3 no topo',pg.evaluate("document.querySelector('.hd svg').innerHTML.includes('rotate(35')"))
+    ok('sem logo no topo do Plano',pg.evaluate("!document.querySelector('.hd svg')||!document.querySelector('.hd svg').innerHTML.includes('rotate(35')"))
+    pg.goto(U+'#viagens');W(300)
+    ok('logo 5.3 no topo da tela inicial',pg.evaluate("document.querySelector('.hd svg').innerHTML.includes('rotate(35')"))
     ok('sem erros',not errs,errs)
     b.close()
 fails=[r for r in R if not r[1]]
