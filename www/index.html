@@ -344,7 +344,7 @@ const isLong=day=>{const L=LONG();return day.km>L.km||day.min>L.min};
 const longTxt=day=>{const L=LONG(),a=[];if(day.km>L.km)a.push('mais de '+nf(L.km)+' km');if(day.min>L.min)a.push('mais de '+fmin(L.min)+' ao volante');return a.join(' e ')};
 const DWELL={refeicao:60,passeio:90,compras:45,descanso:15,abastecimento:15,hospedagem:0,chegada:0};
 function simulate(t){const CAR=carOf(t),cr=crit(t),cap=+CAR.tanque||50,GAL=t.lock?+t.lock.prm.galoes||0:+t.galoes||0,half=cap*cr.tanque/100,LA=hm(cr.almIni)??690,LB=Math.max(hm(cr.almFim)??750,LA),LT=(LA+LB)/2,REST=+cr.descanso||120;
-  let fuel=cap;const sug=[],arr={},fuelAt={},dep={},late={};
+  let fuel=cap;const sug=[],arr={},fuelAt={},dep={},late={},IGN=new Set(t.sugIgn||[]);
   t.dias.forEach((d,di)=>{const s0=d.paradas[0];let clock=hm(s0?.hora)??480,drive=0,lunch=false;arr[s0?.id]=clock;dep[s0?.id]=clock;
     d.paradas.forEach((p,pi)=>{if(pi===0)return;const prev=d.paradas[pi-1],tr=p.trecho||{},K=+tr.km||0,M=legMin(tr),kml=+CAR.kml[tr.terreno||'estrada']||10;
       if(K>0&&M>0){const Lpm=K/kml/M,kpm=K/M,road=(tr.terreno||'estrada')==='estrada';let pos=0,g=0;
@@ -354,21 +354,23 @@ function simulate(t){const CAR=carOf(t),cr=crit(t),cap=+CAR.tanque||50,GAL=t.loc
           const inL=!lunch&&clock>=LA&&clock<=LB;const pur=[];
           if(tL-tE<=30||inL)pur.push('refeicao');if(road&&(tF-tE<=30||fuel<cap*0.6))pur.push('abastecimento');if(tR-tE<=30||!pur.length)pur.push('descanso');
           const base=d.paradas.slice(1,pi).reduce((a,q)=>a+(+q.trecho?.km||0),0);sug.push({kind:'new',di,pid:p.id,prev:prev.local,next:p.local,orig:s0?.local||'',kmDay:base+pos*kpm,km:pos*kpm,min:pos,hora:clk(r15(clock)),pur,terreno:tr.terreno||'estrada',hadMin:!!(+tr.min)});
-          clock+=pur.includes('refeicao')?60:(pur.length>1?20:15);drive=0;if(pur.includes('abastecimento'))fuel=Math.max(fuel,cap);if(pur.includes('refeicao'))lunch=true}
+          if(!IGN.has('new:'+p.id+':'+pur.join('+')))clock+=pur.includes('refeicao')?60:(pur.length>1?20:15);drive=0;if(pur.includes('abastecimento'))fuel=Math.max(fuel,cap);if(pur.includes('refeicao'))lunch=true}
         const r=M-pos;clock+=r;drive+=r;fuel-=Lpm*r}
       else{clock+=M;drive+=M}
       arr[p.id]=clock;fuelAt[p.id]=fuel;
       /* horário digitado: se chega antes, espera; se não dá para chegar a tempo, marca */
-      {const hh=hm(p.hora);if(hh!=null&&!p.horaAuto){if(clock>hh+30)late[p.id]={plan:p.hora,calc:clk(r15(clock))};else if(hh>clock&&!isEst(p)){clock=hh;arr[p.id]=clock}}}
+      {const hh=hm(p.hora);if(hh!=null&&!p.horaAuto){if(r15(clock)>hh)late[p.id]={plan:p.hora,calc:clk(r15(clock))};else if(hh>clock&&!isEst(p)){clock=hh;arr[p.id]=clock}}}
       const pur=[];const nx=d.paradas[pi+1]||t.dias[di+1]?.paradas[1];const nxL=nx&&nx.trecho?(+nx.trecho.km||0)/(+CAR.kml[nx.trecho.terreno||'estrada']||10):0;
       const roadIn=(tr.terreno||'estrada')==='estrada';if(has(p,'abastecimento'))fuel=p.galoes&&GAL>0?cap+GAL:Math.max(fuel,cap);else if(p.tipo!=='chegada'&&roadIn&&fuel<=half*1.15){pur.push('abastecimento');fuel=Math.max(fuel,cap)}
       if(has(p,'refeicao')&&clock>=LA-60&&clock<=LB+60)lunch=true;else if(!lunch&&clock>=LA&&clock<=LB&&p.tipo!=='hospedagem'&&p.tipo!=='chegada'){pur.push('refeicao');lunch=true}
       if(pur.length)sug.push({kind:'add',di,pid:p.id,local:p.local,hora:clk(r15(clock)),pur});
-      let dw=DWELL[p.tipo]??15;if(pur.includes('refeicao')||(p.tambem||[]).includes('refeicao'))dw=Math.max(dw,60);clock+=dw;dep[p.id]=clock;drive=0})});
+      let dw=DWELL[p.tipo]??15;if((pur.includes('refeicao')&&!IGN.has('add:'+p.id+':'+pur.join('+')))||(p.tambem||[]).includes('refeicao'))dw=Math.max(dw,60);clock+=dw;dep[p.id]=clock;drive=0})});
   sug.forEach(x=>{if(!x.pur.includes('refeicao'))return;const d=t.dias[x.di];const i0=d.paradas.findIndex(q=>q.id===x.pid);const later=d.paradas.slice(x.kind==='add'?i0+1:i0).find(q=>has(q,'refeicao'));if(later){x.moveFrom=later.id;x.moveLocal=later.local}});
   const ign=new Set(t.sugIgn||[]);for(let k=sug.length-1;k>=0;k--)if(isDest(t.dias[sug[k].di]))sug.splice(k,1);sug.forEach(x=>x.key=x.kind+':'+x.pid+':'+x.pur.join('+'));
   return {sug:sug.filter(x=>!ign.has(x.key)),arr,dep,cr,late}}
 /* parada sem hora informada: mostra a hora calculada pelo app */
+/* horário digitado que não dá para cumprir: troca pelo horário calculado pelos trechos */
+function fixLate(t){let ch=0;if(t.status==='concluida')return 0;for(let k=0;k<6;k++){let sm;try{sm=simulate(t)}catch(e){return ch}const ids=Object.keys(sm.late||{});if(!ids.length)break;ids.forEach(id=>{const {p}=findStop(t,id);if(p){p.hora=sm.late[id].calc;p.horaAuto=true;ch++}})}return ch}
 let _smc=null;const lateOf=(t,p)=>{try{if(!_smc||_smc.t!==t)_smc={t,sm:simulate(t)};return (_smc.sm.late||{})[p.id]||null}catch(e){return null}};const autoH=(t,p)=>{try{if(!_smc||_smc.t!==t)_smc={t,sm:simulate(t)};const a=_smc.sm.arr[p.id];return a!=null?clk(r15(a)):'--:--'}catch(e){return '--:--'}};
 function fixDayHours(t,di){const sm=simulate(t);t.dias[di].paradas.forEach((p,i)=>{if(i>0&&sm.arr[p.id]!=null)p.hora=clk(r15(sm.arr[p.id]))})}
 function applySug(t,x){const {d,p}=findStop(t,x.pid);if(!p)return null;
@@ -542,7 +544,7 @@ function dayPend(t,di){const d=t.dias[di];if(!d||t.lock)return [];const s0=d.par
   {const fo=x=>{const e=dayEnd(x);return e&&e.tipo==='hospedagem'?foodOf(e.hosp):''};const ac=x=>['acamp','cozinha'].includes(fo(x));const fi=t.dias.findIndex(ac);if(fi===di&&!t.dias.slice(0,di+1).some(x=>x.paradas.some(p=>has(p,'compras'))))out.push({l:(fo(t.dias[di])==='cozinha'?'Vão cozinhar':'Acampamento')+' sem compras planejadas: inclua uma parada de Compras',act:'data-act="addStop"'})}
   {const C0=(dayPend._c&&dayPend._c.t===t&&Date.now()-dayPend._c.ts<300)?dayPend._c.c:(dayPend._c={t,ts:Date.now(),c:calc(t)}).c;const ov=C0.days[di].its.find(it=>it.over);if(ov)out.push({l:`Passa da autonomia: ~${nf(ov.over.km)} km sem abastecer (${nf(ov.over.L)} L para ${nf(ov.over.cap)} L). Abasteça antes de ${short(ov.p.local)||'chegar'}`,act:sugCount(t)[di]?'data-act="toSug"':'data-act="addStop"'})}
   d.paradas.forEach((p,i)=>{if(!i)return;const pr=d.paradas[i-1];if(isEst(p)||isEst(pr))return;if(livre)return;const same=(p.local&&p.local===pr.local)||(p.geo&&pr.geo&&Math.abs(p.geo.lat-pr.geo.lat)<0.012&&Math.abs(p.geo.lon-pr.geo.lon)<0.012);if(!same&&!(+p.trecho?.km>0)&&!(+p.trecho?.min>0))out.push({l:'Informar os km até '+short(p.local),act:p===end?A:`data-act="leg" data-id="${p.id}"`})});
-  if(!livre||d.paradas.length>2)d.paradas.forEach((p,i)=>{if(!i)return;const lt=lateOf(t,p);if(lt)out.push({l:`${stopTitle(p)} às ${lt.plan} não fecha com os trechos: chega ≈${lt.calc}`,act:`data-act="fixHora" data-id="${p.id}"`})});
+  
   return out}
 const tripPend=t=>t.lock?0:t.dias.reduce((a,d,i)=>a+dayPend(t,i).length,0);
 function sugCount(t){const r={};if(t.lock)return r;simulate(t).sug.forEach(x=>{if(!isDest(t.dias[x.di]))r[x.di]=(r[x.di]||0)+1});return r}
@@ -921,7 +923,7 @@ const VIEWS={viagens:vViagens,perfil:vPerfil,plano:vPlano,roteiro:vRoteiro,check
 const TABS=[['viagens','home','Viagens'],['plano','map','Plano'],['diario','book','Diário'],['resultado','bars','Resultado']];
 let ro=null;
 function route(){let r=location.hash.slice(1);if(r==='painel'||r==='comparar')r='resultado';if(r==='carro')r='perfil';return VIEWS[r]?r:'viagens'}
-function render(){if(T())syncOrigins(T());document.documentElement.dataset.ap='escuro';const r=route();_smc=null;try{$('#app').innerHTML=VIEWS[r]()}catch(e){console.error(e);$('#app').innerHTML=`<div class="wrap" style="padding-top:24px"><div class="alert">${ic('warn',20)}<div class="sm"><b>Esta tela deu erro.</b> Seus dados não foram apagados.<br><span class="xs mu">${esc(String(e&&e.message||e))}</span></div></div><a class="btn" href="#viagens">Ir para Viagens</a><button class="btn o" data-act="backup">Backup</button></div>`}{const dc=document.querySelector('#app .days'),db=dc&&dc.querySelector('button.on');if(db)dc.scrollLeft=Math.max(0,db.offsetLeft-dc.offsetLeft-(dc.clientWidth-db.offsetWidth)/2)}const act=r==='acerto'?'resultado':r==='config'||r==='roteiro'||r==='checklist'?'plano':r==='carro'||r==='perfil'?'viagens':r;$('#tabs').innerHTML=`<nav aria-label="Navegação">${TABS.map(([k,i,l])=>`<a href="#${k}" class="${k===act?'on':''}" ${k===act?'aria-current="page"':''}>${ic(i,22)}<span>${l}</span></a>`).join('')}</nav>`;document.documentElement.style.setProperty('--tabh',$('#tabs').offsetHeight+'px');if(ro){ro.disconnect();ro=null}const s=$('#chart');if(s){ro=new ResizeObserver(drawChart);ro.observe(s)}}
+function render(){if(T()){syncOrigins(T());if(fixLate(T())){save();if(route()==='plano')setTimeout(()=>toast('Horários ajustados pelo tempo dos trechos'),50)}}document.documentElement.dataset.ap='escuro';const r=route();_smc=null;try{$('#app').innerHTML=VIEWS[r]()}catch(e){console.error(e);$('#app').innerHTML=`<div class="wrap" style="padding-top:24px"><div class="alert">${ic('warn',20)}<div class="sm"><b>Esta tela deu erro.</b> Seus dados não foram apagados.<br><span class="xs mu">${esc(String(e&&e.message||e))}</span></div></div><a class="btn" href="#viagens">Ir para Viagens</a><button class="btn o" data-act="backup">Backup</button></div>`}{const dc=document.querySelector('#app .days'),db=dc&&dc.querySelector('button.on');if(db)dc.scrollLeft=Math.max(0,db.offsetLeft-dc.offsetLeft-(dc.clientWidth-db.offsetWidth)/2)}const act=r==='acerto'?'resultado':r==='config'||r==='roteiro'||r==='checklist'?'plano':r==='carro'||r==='perfil'?'viagens':r;$('#tabs').innerHTML=`<nav aria-label="Navegação">${TABS.map(([k,i,l])=>`<a href="#${k}" class="${k===act?'on':''}" ${k===act?'aria-current="page"':''}>${ic(i,22)}<span>${l}</span></a>`).join('')}</nav>`;document.documentElement.style.setProperty('--tabh',$('#tabs').offsetHeight+'px');if(ro){ro.disconnect();ro=null}const s=$('#chart');if(s){ro=new ResizeObserver(drawChart);ro.observe(s)}}
 const hist=[];let lastR=route();
 window.addEventListener('hashchange',()=>{if($('#ov').classList.contains('show'))closeSheet();const r=route();if(!ui.popping&&r!==lastR)hist.push(lastR);ui.popping=false;lastR=r;window.scrollTo(0,0);render()});
 function goBack(fb){const to=hist.pop()||fb||'viagens';if(to===route()){render();return}ui.popping=true;location.hash=to}
