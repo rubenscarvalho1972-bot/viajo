@@ -20,7 +20,7 @@ with sync_playwright() as p:
     ok('tocar no dia 2 abre o Plano do dia 2',pg.url.endswith('#plano') and pg.locator('[data-act=day][data-i="1"].on').count()==1)
     ok('mapa do dia 1 aparece',True)
     pg.click('[data-act=day][data-i="0"]');W()
-    a=pg.locator('a:has-text("Abrir o dia no Google Maps")');ok('botão Abrir o dia no Maps',a.count()==1)
+    a=pg.locator('a.hico[aria-label="Abrir o dia no Google Maps"]');ok('ícone Abrir o dia no Maps',a.count()==1)
     href=a.get_attribute('href') if a.count() else '';ok('maps sem paradas estimadas',href and 'waypoints' not in href,href)
     pg.click('[data-act=day][data-i="1"]');W();pg.evaluate(DEST);W()
     pg.fill('#sLocal','-22.22365, -54.77081');W(1200)

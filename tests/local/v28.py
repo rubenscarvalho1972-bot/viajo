@@ -15,6 +15,7 @@ with sync_playwright() as p:
     pg.reload();pg.wait_for_timeout(300);pg.goto(U+'#plano');pg.wait_for_timeout(300)
     pg.evaluate("()=>[...document.querySelectorAll('[data-act=day]')][7].click()");pg.wait_for_timeout(300)
     pg.locator('.stop[data-act]').nth(1).click();pg.wait_for_timeout(400)
+    if pg.locator('#trFold').count() and not pg.evaluate("document.getElementById('trFold').open"):pg.click('#trFold summary');pg.wait_for_timeout(100)
     pg.click('#sheet [data-act=trEdit]');pg.wait_for_timeout(100)
     pg.fill('#sLocal','Sítio');pg.click('#sheet button:has-text("Recalcular")');pg.wait_for_timeout(1500)
     msg=pg.inner_text('#geoMsg');km=pg.input_value('#sKm')

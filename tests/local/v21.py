@@ -26,14 +26,14 @@ with sync_playwright() as p:
     pg.click('[data-act=destMode][data-m=seguir]');W(400)
     pg.fill('#sLocal','Gramado (RS)');pg.fill('#sKm','115');pg.fill('#sMin','2:00');pg.click('#sheet [data-act=sheetOk]');W(500)
     ok('saída sem hora mostra --:-- e uma pendência só',pg.locator('.stop .t').first.inner_text()=='--:--' and pg.inner_text('#app').count('horário de saída')==1,pg.locator('.stop .t').first.inner_text())
-    ok('cartão contínuo com próximo dia',pg.locator('.daycard').count()==1 and pg.locator('.daycard [data-act=day][data-i="1"]').count()==1)
+    ok('cartão contínuo, sem botão Próximo dia (as abas fazem isso)',pg.locator('.daycard').count()==1 and pg.locator('.daycard [data-act=day][data-i="1"]').count()==0)
     # parada no meio divide os km
     pg.locator('.daycard [data-act=addStop]').click();W()
     pg.locator('#sheet .chips button',has_text='Refeição').first.click();pg.fill('#sHora','12:00');pg.fill('#sLocal','Novo Hamburgo (RS)');pg.fill('#sKm','40');pg.fill('#sMin','0:40');pg.click('#sheet [data-act=sheetOk]');W(500)
     v=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return t.dias[0].paradas.map(p=>[p.tipo,p.trecho.km,p.trecho.min])}")
     ok('parada no meio divide 115 em 40 + 75',[x[1] for x in v[1:]]==[40,75],v)
     # dia 2: ficar
-    pg.click('.daycard [data-act=day][data-i="1"]');W()
+    pg.click('[data-act=day][data-i="1"]');W()
     ok('dia 2 oferece ficar em Gramado',pg.locator('[data-act=destMode][data-m=ficar]').count()==1 and 'Gramado' in pg.locator('[data-act=destMode][data-m=ficar]').inner_text())
     pg.click('[data-act=destMode][data-m=ficar]');W(400);pg.click('#sheet [data-act=sheetOk]');W(500)
     ok('dia livre criado',pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return t.dias[1].tipo}")=='destino')

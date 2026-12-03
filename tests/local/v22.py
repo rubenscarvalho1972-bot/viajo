@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.click('.sfoot [data-act=sheetOk]');W();ok('viagem excluída',len(st()['trips'])==1 and st()['trips'][0]['nome']=='Férias 2027')
     pg.goto(U+'#plano');W();pg.evaluate("()=>[...document.querySelectorAll('[data-act=day]')][11].click()");W()
     fs=pg.evaluate("()=>[...document.querySelectorAll('.daycard button.row')].filter(b=>/autonomia|Dia longo/.test(b.textContent)).map(b=>getComputedStyle(b).fontSize)")
-    dl=pg.evaluate("()=>{const e=[...document.querySelectorAll('.daycard .up')].find(x=>/Dia longo/.test(x.textContent));return e?getComputedStyle(e).fontSize:''}")
+    dl=pg.evaluate("()=>{const e=[...document.querySelectorAll('.daycard .up, .daycard .warn')].find(x=>/Dia longo/.test(x.textContent));return e?getComputedStyle(e).fontSize:''}")
     ok('avisos do dia mesmo tamanho',fs and all(x=='14px' for x in fs) and dl=='14px',(fs,dl))
     pg.locator('[data-act=editStop]').nth(1).click();W()
     ok('janela: ✓ só ícone',pg.inner_text('.sfoot [data-act=sheetOk]').strip()=='' and pg.get_attribute('.sfoot [data-act=sheetOk]','aria-label')=='Salvar')

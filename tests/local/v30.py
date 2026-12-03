@@ -62,6 +62,7 @@ with sync_playwright() as p:
     # pernoite: Onde fica com linha de confirmação
     pg.evaluate("()=>[...document.querySelectorAll('[data-act=day]')][2].click()");pg.wait_for_timeout(300)
     pg.evaluate("()=>{const b=document.querySelector('#app [data-act=dest],#app [data-act=destMode]');b.click()}");pg.wait_for_timeout(800)
+    if not pg.evaluate("document.getElementById('hospDet')?.open"):pg.click('#hospDet summary');pg.wait_for_timeout(150)
     ok('pernoite com Onde fica','Onde fica' in pg.inner_text('#sheet'))
     g3=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))['trips'][0]['dias'][2]['paradas'][-1].get('geo')
     if g3:
