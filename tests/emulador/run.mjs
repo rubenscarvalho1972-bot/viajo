@@ -8,6 +8,8 @@ const PKG = 'br.com.carvalhosnaestrada.viajote';
 const OUT = 'out/android';
 fs.mkdirSync(OUT, { recursive: true });
 const FIX = JSON.parse(fs.readFileSync('tests/emulador/fixtures.json', 'utf8'));
+const COER = (s => s.slice(s.indexOf('() =>')))(fs.readFileSync('tests/emulador/coerencia.js', 'utf8'));
+async function coerencia(onde) { const r = await page.evaluate(`(${COER})()`).catch(e => [['?', '', 'verificador de coerência deu erro', String(e)]]); for (const [v, d, t, x] of r) prob(`${onde} · ${v} · ${d}`, 'coerência: ' + t, x); log('coerência', onde, r.length, 'problemas'); }
 const SCALES = (process.env.FONT_SCALES || '1.0,1.3').split(',').map(Number);
 const ONLY = process.env.FIXTURES ? process.env.FIXTURES.split(',') : Object.keys(FIX);
 const ROUTES = ['viagens', 'plano', 'roteiro', 'config', 'checklist', 'diario', 'resultado', 'acerto', 'perfil'];
@@ -93,6 +95,7 @@ async function check(onde) {
         if (ix > 3 && iy > 3 && (k[i].innerText || '').trim() && (k[j].innerText || '').trim()) out.push(['sobreposição', txt(k[i]) + ' × ' + txt(k[j])]);
       }
     });
+    { const m = (scope.innerText || '').match(/[^\n]{0,30}\b(NaN|undefined|Infinity|null)\b[^\n]{0,30}|\[object Object\]/); if (m) out.push(['texto com valor quebrado', m[0]]); }
     if (document.documentElement.scrollWidth > W + 1) out.push(['página mais larga que a tela', document.documentElement.scrollWidth + ' > ' + W]);
     return out;
   });
@@ -118,6 +121,7 @@ for (const scale of SCALES) {
   for (const name of ONLY) {
     const st = FIX[name];
     await loadState(st);
+    if (scale === SCALES[0]) { await go('plano'); await coerencia(name); }
     for (const r of ROUTES) {
       await go(r);
       await check(`${name} · ${r} · letra ${scale}`);
@@ -147,7 +151,7 @@ try {
 await sh('settings put system font_scale 1.0'); await sleep(1500); await launch();
 await loadState(FIX.pantanal);
 await go('viagens');
-const banner = async () => /backup/i.test((await page.locator('#app').innerText()).split('Planejando')[0]);
+const banner = async () => /backup/i.test((await page.locator('#app').innerText()).split(/planejando/i)[0]);
 if (!(await banner())) prob('backup', 'aviso de backup não aparece sem backup', '');
 await tryClick('#app [data-act=bkSave]', 'backup');
 await sleep(2500);
@@ -187,8 +191,8 @@ try {
   await go('diario'); await tryClick('#app [data-act=reg][data-k=gasto]', 'voltar 2'); await sleep(700); await page.fill('#rValorG', '45'); await kb();
   await sh('input keyevent 4'); await sleep(1200);
   if (!(await page.locator('#ov.show').count())) prob('voltar', 'descartou o gasto digitado sem avisar', '');
+  await kb(); await sh('input keyevent 4'); await sleep(1200); // o app dá 4 s para o segundo voltar
   await snap('voltar_aviso_dados');
-  await kb(); await sh('input keyevent 4'); await sleep(1200);
   if (await page.locator('#ov.show').count()) { prob('voltar', 'o segundo voltar não fechou a janela', ''); await tryClick('#sheet [data-act=close]', 'voltar fechar'); }
   await go('plano'); await sleep(500); await sh('input keyevent 4'); await sleep(1500);
   if (page) log('voltar sem janela, do plano foi para', await page.evaluate(() => location.hash));
@@ -207,7 +211,7 @@ try {
   await snap('fluxo_nova_viagem_preenchida');
   await tryClick('#sheet [data-act=sheetOk]', 'fluxo criar'); await sleep(1200);
   await check('fluxo · plano novo'); await snap('fluxo_plano_novo');
-  await tryClick('#app [data-act=dest]', 'fluxo destino');
+  await tryClick('#app [data-act=destMode],#app [data-act=dest]', 'fluxo destino');
   await page.fill('#sLocal', 'Foz do Iguaçu'); await sleep(3500);
   await snap('fluxo_busca_destino');
   await tryClick('#geoList button', 'fluxo escolher lugar'); await sleep(4000);
