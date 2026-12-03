@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pg.click('#geoList button >> nth=0');W(2600)
     km=pg.input_value('#sKm');ok('rota do dia calculada ao escolher o destino',km not in ('','0'),km)
     ok('hotel: café incluso marcado por padrão',pg.locator('#sheet .chips[data-name=hCafe] button.on').count()==1)
-    pg.fill('#hValor','400');info=pg.inner_text('#hInfo');ok('folha mostra jantar e café de amanhã',('jantar fora' in info) and ('incluso' in info),info)
+    pg.fill('#hValor','400');pg.dispatch_event('#hValor','input');pg.wait_for_timeout(150);info=pg.inner_text('#hInfo');ok('folha mostra custos da noite e café de amanhã',pg.locator('#hJan').count()==1 and pg.inner_text('#hTot').startswith('R$') and ('incluso' in info),(info,pg.inner_text('#hTot')))
     pg.click('#sheet .chips[data-name=hTipo] button[data-v=airbnb]');W(100)
     ok('Airbnb desmarca o café',pg.locator('#sheet .chips[data-name=hCafe] button.on').count()==0)
     pg.click('#sheet .chips[data-name=hTipo] button[data-v=selvagem]');W(100)

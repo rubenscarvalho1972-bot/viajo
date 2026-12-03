@@ -59,7 +59,7 @@ with sync_playwright() as p:
     ok('Plano mostra Pernoite + Abastecer','Pernoite + Abastecer' in pg.inner_text('#app'))
     pg.locator('.stop[data-act]').nth(1).click();W()
     ok('parada: trecho recolhido numa linha',pg.locator('#trFold').count()==1 and not pg.evaluate("document.getElementById('trFold').open") and 'km' in pg.inner_text('#trFold summary'))
-    ok('mover pequeno no título',pg.locator('#shT [data-act=mv]').count()==2)
+    ok('Subir e Descer com nome no fim da janela',pg.locator('#sheet .mvrow [data-act=mv]').count()==2)
     pg.click('#sheet [data-act=close]');W()
     # nova viagem e iniciar
     pg.goto(U+'#viagens');W();pg.click('#app [data-act=newTrip]');W()
