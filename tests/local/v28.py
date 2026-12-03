@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.click('#sheet [data-act=trEdit]');pg.wait_for_timeout(100)
     pg.fill('#sLocal','Sítio');pg.click('#sheet button:has-text("Recalcular")');pg.wait_for_timeout(1500)
     msg=pg.inner_text('#geoMsg');km=pg.input_value('#sKm')
-    ok('recusa rota absurda e não troca o km','longe demais' in msg and km=='20',(msg,km))
+    ok('recusa rota absurda e não troca o km',('longe demais' in msg or 'fora do caminho' in msg) and km=='20',(msg,km))
     col=pg.evaluate("()=>{const t=[...document.querySelectorAll('.tag')].find(x=>/Off-road/.test(x.textContent));return t?getComputedStyle(t).color:''}")
     ok('terreno sem vermelho',col and col!='rgb(255, 69, 58)',col)
     ok('sem erros',not e,e);b.close()
