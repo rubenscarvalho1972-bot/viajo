@@ -27,6 +27,7 @@ with sync_playwright() as p:
     pg.evaluate(f"()=>{{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);const e=__V.dayEnd(t.dias[{di}-1]);e.hosp=Object.assign({{}},e.hosp,{{tipo:'airbnb',valor:300}})}}");pg.goto(U+'#viagens');pg.goto(U+'#plano');pg.wait_for_timeout(300)
     pg.evaluate(f"()=>{{const b=[...document.querySelectorAll('[data-act=day]')][{di}-1];b&&b.click()}}");pg.wait_for_timeout(300)
     pg.locator('[data-act=dest]').first.click();pg.wait_for_timeout(400)
+    if not pg.evaluate("document.getElementById('hospDet')?.open"):pg.click('#hospDet summary');pg.wait_for_timeout(150)
     ok('chip Vamos cozinhar no Airbnb',pg.is_visible('.chips[data-name=hCoz] button'))
     pg.click('.chips[data-name=hCoz] button');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(500)
     v=pg.evaluate(f"()=>{{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);const a=__V.dayMeals(t,{di}-1),b2=__V.dayMeals(t,{di});return [a.jan.v,b2.cafe.v,b2.alm.v,b2.jan.v,b2.alm.why,!!__V.dayEnd(t.dias[{di}]).hosp.cozinha]}}")

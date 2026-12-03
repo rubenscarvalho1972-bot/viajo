@@ -1,0 +1,66 @@
+from playwright.sync_api import sync_playwright
+import json
+R=[]
+def ok(n,c,i=''):R.append((n,bool(c),i))
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    ctx=b.new_context(viewport={'width':390,'height':844},geolocation={'latitude':-27.6,'longitude':-48.5},permissions=['geolocation','clipboard-read','clipboard-write'])
+    pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.clock.set_system_time(__import__('datetime').datetime(2027,1,15,13,0))
+    pg.route('**/fonts.googleapis.com/**',lambda r:r.abort());pg.route('https://photon.komoot.io/**',lambda r:r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps({'features':[{'geometry':{'type':'Point','coordinates':[0,0]},'properties':{'city':'Florianópolis','state':'Santa Catarina'}}]})))
+    U='file:///home/claude/app/index.html';W=lambda ms=250:pg.wait_for_timeout(ms)
+    st=lambda:json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))
+    pg.goto(U);W();pg.click('[data-act=sample]');W(400)
+    # 2 chegada com abastecimento (próxima parada é Lages, refeição; use select para Mafra? usar registrar chegada em outra parada)
+    pg.goto(U+'#diario');W()
+    # GPS automático ligado
+    pg.goto(U+'#perfil');W();pg.click('.chips[data-name=pGps] button[data-v="1"]');W(600);ok('GPS automático ligado',st().get('gpsAuto') is True)
+    pg.goto(U+'#diario');W()
+    pg.click('[data-act=reg][data-k=chegada]');W()
+    pid=pg.evaluate("()=>{const t=JSON.parse(localStorage.getItem('viajo.v1')).trips[0];return t.dias[2].paradas[0].id}")
+    pg.select_option('#rPid',pid);W(100)
+    ok('início do dia: hodômetro em destaque',pg.locator('#hodTip').is_visible())
+    pg.click('[data-act=sheetOk]');W(200)
+    ok('sem hodômetro no início do dia: avisa e não salva na 1ª vez',pg.locator('#ov.show').count()==1 and 'Salve de novo' in pg.inner_text('#hodTip'))
+    pg.click('[data-act=close]');W()
+    # chegada em parada de abastecimento: usar viagem nova simples
+    n0=len(st()['trips'][0]['regs'])
+    pg.click('[data-act=reg][data-k=chegada]');W(2500)
+    ok('GPS automático marca sozinho ao abrir',('Florianópolis' in pg.inner_text('#gpsMsg')),pg.inner_text('#gpsMsg'))
+    # escolher Mafra? (abastecimento, dia 2) - pid
+    pidA=pg.evaluate("()=>{const t=JSON.parse(localStorage.getItem('viajo.v1')).trips[0];return t.dias[1].paradas[1].id}")
+    pg.select_option('#rPid',pidA);W(100)
+    ok('parada de abastecer mostra "Abasteceu aqui?"',pg.locator('#fuelIn').is_visible())
+    pg.fill('#rHod','48560');pg.fill('#rValor','150');pg.fill('#rLit','24');pg.click('[data-act=sheetOk]');W(300)
+    rg=st()['trips'][0]['regs'][n0:]
+    ok('chegada + abastecimento num formulário só',len(rg)==2 and rg[0]['tipo']=='chegada' and rg[1]['cat']=='combustivel' and rg[1]['valor']==150 and rg[1]['litros']==24 and rg[1]['hod']==48560 and rg[1].get('gps'),rg)
+    # 1 dia extra
+    pg.evaluate("()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips[0];t.dias.forEach(d=>{t.fech=t.fech||{};t.fech[d.id]='2027-01-16T22:00'});localStorage.setItem('viajo.v1',JSON.stringify(S))}")
+    pg.reload();W(300)
+    ok('último dia encerrado: oferece dia extra',pg.locator('[data-act=addDay]').count()==1)
+    pg.click('[data-act=addDay]');W();pg.click('[data-act=sheetOk]');W(300)
+    t=st()['trips'][0];ok('dia extra criado depois do último',len(t.get('extras',[]))==1 and t['extras'][0]['data']=='2027-01-17',t.get('extras'))
+    ok('diário vai para o dia extra','Dia 4 de 4 · extra' in pg.inner_text('#app'),pg.inner_text('#app')[:400])
+    pg.click('[data-act=reg][data-k=gasto]');W();pg.fill('#rValorG','80');pg.click('[data-act=sheetOk]');W(300)
+    sel=str([x for x in st()['trips'] if x['id']==st()['cur']][0]['regs'][-1].get('dia'));ok('gasto conta no dia da data (15/01 = dia 2)',sel=='1',sel)
+    pg.goto(U+'#resultado');W()
+    rows=pg.locator('#app tr[data-act=dayRep]').count();ok('resultado mostra o dia extra',rows==4 and 'fora do plano' in pg.inner_text('#app'),rows)
+    v=pg.evaluate("()=>{const t=JSON.parse(localStorage.getItem('viajo.v1')).trips[0];return 1}")
+    # 3 planilhas
+    ok('cartão de planilhas',pg.locator('[data-act=xls]').count()>=3)
+    pg.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)");pg.click('[data-act=xls][data-k=plano][data-f=copy]');W(300)
+    clip=pg.evaluate("navigator.clipboard.readText()");lines=clip.split('\n')
+    ok('planilha do plano copiada com colunas separadas por tab',lines[0].startswith('Dia\tData\tOrigem') and len(lines)>=6 and 'Dia 4 (extra)' in clip,lines[:2])
+    hdr=lines[0].split('\t');tot=[l for l in lines if l.startswith('Total')][0].split('\t');ok('linhas com o mesmo nº de colunas',all(len(l.split('\t'))==len(hdr) for l in lines),[len(l.split('\t')) for l in lines])
+    pg.click('[data-act=xls][data-k=diario][data-f=copy]');W(300);clip=pg.evaluate("navigator.clipboard.readText()")
+    ok('planilha do diário com GPS e hodômetro','Latitude' in clip and 'Florian' in clip and '48560' in clip,clip[:300])
+    pg.click('[data-act=xls][data-k=paradas][data-f=copy]');W(300);clip=pg.evaluate("navigator.clipboard.readText()");ok('planilha das paradas','Hora prevista' in clip and 'Pernoite' in clip)
+    with pg.expect_download() as dl:pg.click('[data-act=xls][data-k=plano][data-f=csv]')
+    d=dl.value;path=d.path();raw=open(path,'rb').read();ok('CSV baixado com acentos (UTF-8 BOM) e ;',raw[:3]==b'\xef\xbb\xbf' and b';' in raw and 'Combustível'.encode() in raw,d.suggested_filename)
+    for h in ['viagens','plano','roteiro','diario','resultado','checklist']:
+        pg.goto(U+'#'+h);W(200);ok('sem rolagem lateral '+h,not pg.evaluate("()=>document.documentElement.scrollWidth>innerWidth+1"))
+    pg.goto(U+'#resultado');W();pg.screenshot(path='/tmp/s4_res.png',full_page=True)
+    ok('sem erros',not errs,errs)
+    b.close()
+fails=[r for r in R if not r[1]]
+print(f'{len(R)-len(fails)}/{len(R)} ok')
+for f in fails:print('FALHOU:',f[0],'->',str(f[2])[:400])
