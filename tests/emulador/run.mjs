@@ -151,7 +151,7 @@ try {
 await sh('settings put system font_scale 1.0'); await sleep(1500); await launch();
 await loadState(FIX.pantanal);
 await go('viagens');
-const banner = async () => /backup/i.test((await page.locator('#app').innerText()).split('Planejando')[0]);
+const banner = async () => /backup/i.test((await page.locator('#app').innerText()).split(/planejando/i)[0]);
 if (!(await banner())) prob('backup', 'aviso de backup não aparece sem backup', '');
 await tryClick('#app [data-act=bkSave]', 'backup');
 await sleep(2500);
@@ -191,8 +191,8 @@ try {
   await go('diario'); await tryClick('#app [data-act=reg][data-k=gasto]', 'voltar 2'); await sleep(700); await page.fill('#rValorG', '45'); await kb();
   await sh('input keyevent 4'); await sleep(1200);
   if (!(await page.locator('#ov.show').count())) prob('voltar', 'descartou o gasto digitado sem avisar', '');
+  await kb(); await sh('input keyevent 4'); await sleep(1200); // o app dá 4 s para o segundo voltar
   await snap('voltar_aviso_dados');
-  await kb(); await sh('input keyevent 4'); await sleep(1200);
   if (await page.locator('#ov.show').count()) { prob('voltar', 'o segundo voltar não fechou a janela', ''); await tryClick('#sheet [data-act=close]', 'voltar fechar'); }
   await go('plano'); await sleep(500); await sh('input keyevent 4'); await sleep(1500);
   if (page) log('voltar sem janela, do plano foi para', await page.evaluate(() => location.hash));
@@ -211,7 +211,7 @@ try {
   await snap('fluxo_nova_viagem_preenchida');
   await tryClick('#sheet [data-act=sheetOk]', 'fluxo criar'); await sleep(1200);
   await check('fluxo · plano novo'); await snap('fluxo_plano_novo');
-  await tryClick('#app [data-act=dest]', 'fluxo destino');
+  await tryClick('#app [data-act=destMode],#app [data-act=dest]', 'fluxo destino');
   await page.fill('#sLocal', 'Foz do Iguaçu'); await sleep(3500);
   await snap('fluxo_busca_destino');
   await tryClick('#geoList button', 'fluxo escolher lugar'); await sleep(4000);
