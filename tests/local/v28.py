@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.locator('.stop[data-act]').nth(1).click();pg.wait_for_timeout(400)
     if pg.locator('#trFold').count() and not pg.evaluate("document.getElementById('trFold').open"):pg.click('#trFold summary');pg.wait_for_timeout(100)
     pg.click('#sheet [data-act=trEdit]');pg.wait_for_timeout(100)
-    pg.fill('#sLocal','Sítio');pg.click('#sheet button:has-text("Recalcular")');pg.wait_for_timeout(1500)
+    pg.fill('#sLocal','Sítio');pg.click('#sheet .chips[data-name=sTer] button[data-v=estrada]');pg.wait_for_timeout(100);pg.click('#sheet button:has-text("Recalcular")');pg.wait_for_timeout(1500)
     msg=pg.inner_text('#geoMsg');km=pg.input_value('#sKm')
     ok('recusa rota absurda e não troca o km',('longe demais' in msg or 'fora do caminho' in msg) and km=='20',(msg,km))
     col=pg.evaluate("()=>{const t=[...document.querySelectorAll('.tag')].find(x=>/Off-road/.test(x.textContent));return t?getComputedStyle(t).color:''}")
