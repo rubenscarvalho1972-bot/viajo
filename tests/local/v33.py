@@ -31,8 +31,9 @@ with sync_playwright() as p:
     pg.click('[data-act=ckClear]');W();pg.click('#sheet [data-act=sheetOk]');W()
     t=st()['trips'][0];oks=sum(1 for g in t['ck']['grupos'] for i in g['itens'] if i.get('ok'));nas=sum(1 for g in t['ck']['grupos'] for i in g['itens'] if i.get('na'))
     ok('desmarcar tudo mantém o não se aplica',oks==0 and nas==5,(oks,nas))
-    load(em(20),'viagens')
-    ok('longe da saída o cartão não mostra a checklist','Checklist ·' not in pg.inner_text('#app'))
+    load(em(30),'viagens');ok('um mês antes já mostra','sai em 30 dias' in pg.inner_text('#app'))
+    load(em(31),'viagens')
+    ok('mais de um mês antes o cartão não mostra a checklist','Checklist ·' not in pg.inner_text('#app'))
     # Nova viagem igual à anterior
     load(em(5),'viagens');pg.click('[data-act=newTrip]');W()
     opts=pg.evaluate("()=>[...document.querySelectorAll('#nCk option')].map(o=>o.textContent)")
