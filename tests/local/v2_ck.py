@@ -9,12 +9,13 @@ with sync_playwright() as p:
     U='file:///home/claude/app/index.html';W=lambda ms=200:pg.wait_for_timeout(ms)
     st=lambda:json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))
     pg.goto(U);W();pg.click('[data-act=newTrip]');pg.fill('#nNome','CK');pg.click('[data-act=sheetOk]');W(400)
-    pg.goto(U+'#roteiro');W();txt=pg.inner_text('#app');ok('roteiro mostra cartão da checklist','0 de 19 itens' in txt)
+    pg.goto(U+'#roteiro');W();txt=pg.inner_text('#app');ok('roteiro mostra cartão da checklist','0 de 114 itens' in txt)
     pg.goto('file:///home/claude/app/index.html#roteiro');W();pg.click('a[href="#checklist"]');W()
-    ok('checklist com 3 grupos genéricos',pg.locator('#ckList > [data-dk=grp]').count()==3)
-    ok('sem grupo de camping',all('Camping' not in x for x in pg.locator('#ckList b').all_inner_texts()))
+    ok('checklist com os 12 grupos padrão',pg.locator('#ckList > [data-dk=grp]').count()==12)
+    ok('grupos temáticos na lista padrão',any('Off-road' in x for x in pg.locator('#ckList b').all_inner_texts()))
     pg.click('[data-act=ckTog] >> nth=0');W();ok('marcar item com um toque',pg.locator('.ckb.on').count()==1)
-    ok('contador do grupo',('1 de 6' in pg.inner_text('#ckList')))
+    ok('contador do grupo',('1 de 10' in pg.inner_text('#ckList')))
+    pg.click('[data-act=ckEdit]');W()  # alças só no Editar (0.9.31)
     ok('alça com touch-action none',pg.eval_on_selector('.hdl','e=>getComputedStyle(e).touchAction')=='none')
     def drag(src,dst_y_fn):
         h=pg.locator(src).bounding_box();x=h['x']+h['width']/2;y=h['y']+h['height']/2
@@ -29,15 +30,14 @@ with sync_playwright() as p:
     # arrastar item para o grupo Carro
     car=pg.locator('#ckList > [data-dk=grp] >> nth=1').locator('[data-dk=item] >> nth=1').bounding_box()
     drag('#ckList > [data-dk=grp]:nth-child(1) [data-dk=item]:nth-child(1) .hdl',lambda:car['y']+5)
-    ok('arrastar item para outro grupo',len(names(0))==5 and len(names(1))==7,(len(names(0)),len(names(1))))
+    ok('arrastar item para outro grupo',len(names(0))==9 and len(names(1))==9,(len(names(0)),len(names(1))))
     # arrastar grupo Bagagem para o topo
     hsel='#ckList > [data-dk=grp]:nth-child(3) > .row .hdl';pg.locator(hsel).scroll_into_view_if_needed();W(100)
     h=pg.locator(hsel).bounding_box();x=h['x']+h['width']/2;y=h['y']+h['height']/2
     pg.mouse.move(x,y);pg.mouse.down();pg.mouse.move(x,y-10,steps=3);pg.mouse.move(x,60,steps=10);W(1500)
     tb=pg.locator('#ckList > [data-dk=grp]:not(.drg) >> nth=0').bounding_box();pg.mouse.move(x,tb['y']+8,steps=6);W(150);pg.mouse.up();W(250)
-    gs=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1')).trips[0].ck.grupos.map(g=>g.nome)");ok('arrastar grupo muda a ordem dos grupos',gs[0]=='Bagagem',gs)
+    gs=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1')).trips[0].ck.grupos.map(g=>g.nome)");ok('arrastar grupo muda a ordem dos grupos',gs[0]=='Carro – Revisão',gs)
     # editar
-    pg.click('[data-act=ckEdit]');W()
     pg.fill('#ckNewG','Audiovisual');pg.click('[data-act=ckAddG]');W()
     gid=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1')).trips[0].ck.grupos.at(-1).id")
     pg.fill(f'#ckNew_{gid}','Câmera');pg.keyboard.press('Enter');W();pg.fill(f'#ckNew_{gid}','Baterias');pg.keyboard.press('Enter');W()
