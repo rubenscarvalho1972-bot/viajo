@@ -1,0 +1,37 @@
+# Edições no dia (pedido do Rubens 04/12): apagar junta e recalcula sozinho; link "mapa" não leva ao início;
+# pergunta de ordem com vizinho sem hora; parada estimada com hora velha; parada estimada movida é recolocada; km impossível recusado
+import sys,json;sys.path.insert(0,'/tmp/edt')
+from h import *
+R=[];ok=lambda n,c,x='':R.append((n,bool(c),x))
+with sync_playwright() as p:
+    h=H(p,[]);h.load()
+    T=lambda:h.trip()['dias'][0]['paradas']
+    # parada estimada com hora velha: mostra a hora calculada
+    ok('almoço estimado mostra a hora em que se chega (10:30)',any(x.startswith('10:30') and 'Refeição' in x for x in h.screen()),h.screen())
+    ok('verificador sem problema no dia 1',not h.coer(),h.coer())
+    # apagar o almoço: Lages passa a sair de casa e é recalculado sozinho
+    h.tap('#app .stop[data-act]',1);h.tap('#sheet [data-act=sheetDel]');h.tap('#sheet [data-act=sheetOk]',0,2500)
+    ps=T();lg=[q for q in ps if q['local'].startswith('Lages')][0]
+    ok('apagar recalcula o trecho seguinte pelo mapa',lg['trecho']['km']>250 and not lg['trecho'].get('conf'),lg['trecho'])
+    ok('sem problema depois de apagar',not h.coer(),h.coer())
+    # link "mapa" no lápis do trecho não leva para a tela inicial
+    h.tap('#app [data-act=leg]',0);h.tap('#sheet [data-act=legOne]',0,500)
+    ok('"mapa" do trecho continua no Plano',h.pg.evaluate('location.hash')=='#plano',h.pg.evaluate('location.hash'))
+    # km impossível
+    h.tap('#sheet button[data-act=close]');h.tap('#app [data-act=leg]',0)
+    h.pg.locator('#sheet input[id^=lk_]').first.fill('300');h.pg.locator('#sheet input[id^=lm_]').first.fill('0:30');h.tap('#sheet [data-act=sheetOk]')
+    ok('km impossível não é aceito',h.pg.locator('#ov.show').count()==1 and 'km/h' in h.pg.inner_text('#toast'),h.pg.inner_text('#toast'))
+    h.tap('#sheet button[data-act=close]');
+    if h.pg.locator('#ov.show').count():h.tap('#sheet [data-act=sheetOk]')
+    # pergunta de ordem quando a parada seguinte não tem hora digitada
+    h.load();h.tap('#app .stop[data-act]',1);h.fill('#sHora','14:00');h.tap('#sheet [data-act=sheetOk]',0,700)
+    ok('hora depois de Lages (sem hora digitada) pergunta a ordem','Ordem' in (h.pg.inner_text('#shT') if h.pg.locator('#ov.show').count() else ''))
+    h.tap('#sheet [data-act=sheetOk]',0,3000)
+    ps=T();rf=[q for q in ps if q['tipo']=='refeicao'][0];names=[q['local'][:12] for q in ps]
+    ok('parada estimada movida é recolocada no trajeto',ps.index(rf)==2 and rf.get('geo') and rf['geo']['lat']>-27.8 and 'Campos Novos' not in rf['local'],(names,rf.get('geo')))
+    h.pg.wait_for_timeout(3000)
+    ok('sem problema depois de mover',not h.coer(),h.coer())
+    ok('sem erros de JS',not h.err,h.err)
+    h.b.close()
+for n,c,x in R:print(('ok  ' if c else 'FALHOU ')+n+('' if c else '  '+str(x)[:300]))
+print(f"{sum(c for _,c,_ in R)}/{len(R)} ok")
