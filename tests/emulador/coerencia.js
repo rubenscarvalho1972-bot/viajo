@@ -28,8 +28,13 @@
           if (km > 1500) add(N, D, 'trecho absurdo', `${p.local}: ${km} km num trecho só`);
           if (km > 5 && min > 0) { const v = km / (min / 60); if (v > 130) add(N, D, 'velocidade impossível', `${p.local}: ${km} km em ${Math.round(min)} min (${Math.round(v)} km/h)`); }
           if (km > 0 && min <= 0) add(N, D, 'trecho com km e sem tempo', `${p.local}: ${km} km`);
+          { const g0 = d.paradas[i - 1].geo, g1 = p.geo;
+            if (g0 && g1 && km > 0) { const R = Math.PI / 180, x = Math.sin((g1.lat - g0.lat) * R / 2) ** 2 + Math.cos(g0.lat * R) * Math.cos(g1.lat * R) * Math.sin((g1.lon - g0.lon) * R / 2) ** 2, lr = 12742 * Math.asin(Math.sqrt(x));
+              if (lr > 5 && km < lr * 0.85) add(N, D, 'trecho menor que a distância entre os pontos', `${d.paradas[i - 1].local} → ${p.local}: ${km} km no trecho, ${Math.round(lr)} km em linha reta`);
+              else if (km > lr * 3 + 80) add(N, D, 'trecho muito maior que a distância entre os pontos', `${d.paradas[i - 1].local} → ${p.local}: ${km} km no trecho, ${Math.round(lr)} km em linha reta`); } }
           const k = nm(d.paradas[i - 1]) + '→' + nm(p); if (km > 0 && !vago(nm(p)) && !vago(nm(d.paradas[i - 1])) && nm(d.paradas[i - 1]) !== nm(p)) (legs[k] = legs[k] || []).push({ km, D });
         }
+        if (p.geo && (p.geo.lat > 6 || p.geo.lat < -34.5 || p.geo.lon > -28 || p.geo.lon < -74.5)) add(N, D, 'lugar fora do Brasil', `${p.local}: ${p.geo.label || (p.geo.lat + ',' + p.geo.lon)}`);
         const oculto = d.tipo === 'destino' && i === d.paradas.length - 1 && p.tipo === 'hospedagem'; // dia livre: o pernoite não mostra hora
         const h = oculto ? null : shown(p, i);
         if (prev && h != null && i) {

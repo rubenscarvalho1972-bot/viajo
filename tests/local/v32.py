@@ -49,10 +49,9 @@ with sync_playwright() as p:
     s3=json.loads(json.dumps(s));s3['trips'][0]['dias'][4]['paradas'][2]['trecho']['conf']=True
     pg.goto(U);pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(s3));pg.reload();W();pg.goto(U+'#plano');W()
     pg.evaluate("()=>[...document.querySelectorAll('[data-act=day]')][4].click()");W()
-    pg.click('.daycard [data-act=legCalc]');W(1500)
-    ok('valor muito diferente: mostra os dois e pergunta',pg.locator('#ov.show').count()==1 and 'O mapa achou outro valor' in pg.inner_text('#shT') and '147 km' in pg.inner_text('#sheet'),pg.inner_text('#sheet') if pg.locator('#ov.show').count() else pg.inner_text('#toast'))
-    pg.click('#sheet [data-act=close]');W()
-    ok('manter não troca o trecho',st()['dias'][4]['paradas'][2]['trecho']['km']==147)
+    W(2500)
+    ok('trecho a conferir com mapa absurdo: não troca e não pergunta (0.9.35)',pg.locator('#ov.show').count()==0 and st()['dias'][4]['paradas'][2]['trecho']['km']==147)
+    ok('mostra linha vermelha no trecho','O mapa não achou um caminho' in pg.inner_text('#app'),pg.inner_text('.daycard')[:300])
     ok('sem erros',not e,e);b.close()
 f=[x for x in R if not x[1]];print(f'{len(R)-len(f)}/{len(R)} ok')
 for x in f:print('FALHOU',x[0],'->',str(x[2])[:300])
