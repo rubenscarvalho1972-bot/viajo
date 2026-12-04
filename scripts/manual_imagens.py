@@ -63,11 +63,11 @@ with sync_playwright() as p:
     pg.goto(U); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
     pg.evaluate("()=>sample()"); pg.wait_for_timeout(600)
     AND = state(pg)  # exemplo em andamento
-    PLAN = json.loads(json.dumps(AND)); t = PLAN['trips'][0]; t.pop('lock', None); t['status'] = 'planejada'; t['regs'] = []; t['exemplo'] = False
+    PLAN = json.loads(json.dumps(AND)); t = PLAN['trips'][0]; t.pop('lock', None); t['status'] = 'plano'; t['regs'] = []; t['exemplo'] = False
 
     # 1 Como funciona: tela inicial
     put(pg, AND, 'viagens')
-    shot(pg, 'm1_inicio', ["document.querySelector('[data-act=newTrip]')", "T('[data-act=open]',/Rumo/)||T('.card',/Rumo ao Sul/)", "T('a,button,[data-act]',/Abrir diário/)", "document.querySelector('a[href=\"#perfil\"]')||T('a,button,[data-act]',/^\\s*Perfil\\s*$/)"], 0, 492)
+    shot(pg, 'm1_inicio', ["document.querySelector('[data-act=newTrip]')", "T('[data-act=open]',/Rumo/)||T('.card',/Rumo ao Sul/)", "T('a,button,[data-act]',/Abrir diário/)", "document.querySelector('a[href=\"#perfil\"]')||T('a,button,[data-act]',/^\\s*Perfil\\s*$/)"], 0, 466)
     # 2 Planejar o dia: Plano em planejamento
     put(pg, PLAN, 'plano')
     shot(pg, 'm2_plano', ["T('.hbtn,button,a',/^\\s*Roteiro/)", "document.querySelector('[data-act=falta]')", "document.querySelector('.days')", "document.querySelector('.daycard [data-act=dest]')", "document.querySelector('.daycard [data-act=toSug]')", "document.querySelectorAll('.daycard .stop')[1]", "document.querySelectorAll('.daycard .leg')[1]"], 0, 900)
