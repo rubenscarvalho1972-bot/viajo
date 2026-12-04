@@ -15,7 +15,7 @@ with sync_playwright() as p:
     ok('GPS automático ligado por padrão',st().get('gpsAuto') is True)
     pg.goto(U+'#diario');W()
     t=pg.inner_text('#app')
-    ok('Diário sem "Dia a mais" e sem Checklist',pg.locator('#app [data-act=insDay]').count()==0 and 'Checklist' not in t)
+    ok('Diário sem "Dia a mais"; checklist só no fim (0.9.34)',pg.locator('#app [data-act=insDay]').count()==0 and pg.locator('#app a[href="#checklist"]').count()<=1)
     ok('dia encerrado recolhido numa linha',pg.locator('details.dfold').count()==1 and not pg.evaluate("document.querySelector('details.dfold').open") and '14 registros' in t,t[-300:])
     ok('Encerrar o dia depois dos registros',pg.evaluate("()=>{const a=document.querySelector('#app .g2'),f=document.querySelector('#app [data-act=fech]');return !!(a&&f&&(a.compareDocumentPosition(f)&4))}"))
     ok('atraso em amarelo',pg.locator('#app .ent b.warn').count()>0 and pg.locator('#app .ent b.up').count()==0)
