@@ -20,6 +20,15 @@ with sync_playwright() as p:
     ed=json.loads(json.dumps(OLD));ed[0][1].append('Passaporte do Rubens')
     s=run(mk(ed));ok('lista editada não é trocada',s['ckModel'][0]['itens'][-1]['t']=='Passaporte do Rubens' and len(s['ckModel'])==3)
     s=run(None);ok('sem lista guardada usa a nova',len(s.get('ckModel') or [])==12,len(s.get('ckModel') or []))
+    # botão "Usar a lista padrão do Viajô" com uma lista antiga diferente (ex.: de versão anterior)
+    ed2=json.loads(json.dumps(OLD));ed2[2][1][0]='Roupas para todos os dias'
+    x=dict(base);x['ckModel']=mk(ed2);pg.goto(U);pg.evaluate("v=>localStorage.setItem('viajo.v1',v)",json.dumps(x));pg.goto(U+'#minhack');pg.reload();pg.wait_for_timeout(500)
+    ok('lista diferente da padrão não é trocada sozinha',pg.locator('#ckList > [data-dk=grp]').count()==3)
+    ok('apagar usa lixeira, não "–"',pg.locator('[data-act=ckDelI] svg').count()>0 and 'var(--rd)' in pg.locator('[data-act=ckDelI]').first.get_attribute('style'))
+    pg.click('[data-act=ckReset]');pg.wait_for_timeout(300);ok('pede confirmação','perde' in pg.inner_text('#sheet'))
+    pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(400)
+    m=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))['ckModel']
+    ok('volta para a lista padrão nova',len(m)==12 and m[1]['nome']=='Documentos – Offline' and pg.locator('#ckList > [data-dk=grp]').count()==12)
     ok('sem erros de JS',not e,e)
     b.close()
 for n,c,x in R:print(('ok  ' if c else 'FALHOU ')+n+('' if c else '  '+str(x)[:300]))
