@@ -44,8 +44,8 @@ jobs:
         run: |
           test -f relatorio/relatorio.md || exit 0
           python3 - <<'PY'
-          t=open('relatorio/relatorio.md').read() if open('relatorio/relatorio_curto.md').read().count('
-          parts=[t[i:i+3500] for i in range(0,len(t),3500)][:10]
+          c=open('relatorio/relatorio_curto.md').read(); t=c if '\n## ' in c else open('relatorio/relatorio.md').read()
+          parts=[t[i:i+3900] for i in range(0,len(t),3900)][:10]
           for k,x in enumerate(parts):
               x=x.replace('%','%25').replace('\r','').replace('\n','%0A')
               print(f'::notice title=Relatorio {k+1}/{len(parts)}::{x}')
