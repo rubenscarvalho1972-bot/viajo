@@ -9,9 +9,22 @@ PL={'florianópolis':(-27.5973,-48.5496,'Florianópolis, SC'),'lages':(-27.8166,
 def route(r):
     u=r.request.url
     if 'routing.openstreetmap' in u:
-        m=re.search(r'driving/([-\d.]+),([-\d.]+);([-\d.]+),([-\d.]+)',u);lo1,la1,lo2,la2=map(float,m.groups())
-        km=hav((la1,lo1),(la2,lo2))*1.3;mn=km/70*60
-        return r.fulfill(status=200,content_type='application/json',body=json.dumps({'code':'Ok','routes':[{'distance':km*1000,'duration':mn*60,'geometry':{'coordinates':[[lo1,la1],[lo2,la2]]},'legs':[{'distance':km*1000,'duration':mn*60}]}]}))
+        cs=[(float(la),float(lo)) for lo,la in re.findall(r'([-\d.]+),([-\d.]+)',u.split('/driving/')[1].split('?')[0])]
+        # como o mapa real: Florianópolis → Chapecó direto sai pelo norte (BR-280, Rio Negrinho)
+        if len(cs)==2 and {round(cs[0][0]),round(cs[1][0])}=={-28,-27} and min(c[1] for c in cs)<-52 and max(c[1] for c in cs)>-49:
+            mid=[(-26.25,-49.52),(-26.24,-50.80)];cs=[cs[0]]+(mid if cs[0][1]>cs[1][1] else mid[::-1])+[cs[1]]
+        # BR-282: entre Chapecó e Lages a estrada passa por Campos Novos
+        ex=[]
+        for i,c in enumerate(cs):
+            ex.append(c)
+            if i+1<len(cs):
+                n=cs[i+1]
+                if min(c[1],n[1])<-52 and max(c[1],n[1])>-50.6 and abs(c[0]-n[0])<1.2:ex.append((-27.40,-51.22))
+                # BR-282: entre o oeste e o litoral a estrada passa por Lages
+                if min(c[1],n[1])<-50.9 and max(c[1],n[1])>-49.6 and -28.2<c[0]<-26.9 and -28.2<n[0]<-26.9:ex.append((-27.8166,-50.3259))
+        cs=ex
+        km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3;mn=km/70*60
+        return r.fulfill(status=200,content_type='application/json',body=json.dumps({'code':'Ok','routes':[{'distance':km*1000,'duration':mn*60,'geometry':{'coordinates':[[c[1],c[0]] for c in cs]},'legs':[{'distance':km*1000,'duration':mn*60}]}]}))
     if 'photon' in u:
         q=re.search(r'[?&]q=([^&]*)',u);q=(q and __import__('urllib.parse').parse.unquote_plus(q.group(1)).lower()) or ''
         f=[]
@@ -32,8 +45,13 @@ class H:
         s.pg.add_init_script("{const T=new Date('2026-12-04T17:00:00-03:00').getTime(),f=Date.now,o=T-f();Date.now=()=>f()+o;const _D=Date;Date=class extends _D{constructor(...a){if(a.length)super(...a);else super(_D.now())}static now(){return _D.now()}}}")
         B=json.load(open(SRC))['dados'];B['cur']='p4gq36i3';s.st0=B
         s.JS=open('/home/claude/viajo-repo/tests/emulador/coerencia.js').read();s.JS=s.JS[s.JS.index('() =>'):]
+    def idle(s,ms=25000):
+        s.pg.wait_for_timeout(250)
+        for _ in range(ms//250):
+            if not s.pg.evaluate('()=>!!document.documentElement.dataset.calc'):break
+            s.pg.wait_for_timeout(250)
     def load(s,state=None):
-        s.pg.goto(U);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(state or s.st0));s.pg.goto(U+'#plano');s.pg.reload();s.pg.wait_for_timeout(600);s.taps=0
+        s.pg.goto('file:///home/claude/viajo-repo/tests/local/edicao/blank.html');s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(state or s.st0));s.pg.goto(U+'#plano');s.pg.wait_for_timeout(600);s.idle();s.taps=0
     def tap(s,sel,n=0,wait=450):
         s.pg.locator(sel).nth(n).click();s.taps+=1;s.pg.wait_for_timeout(wait)
     def fill(s,sel,v):s.pg.fill(sel,v)

@@ -79,8 +79,15 @@ with sync_playwright() as p:
     pg.goto('file:///home/claude/app/index.html#plano');W()
     pg.click('[data-act=day][data-i="0"]');W()
     pg.click('.stop >> nth=0');W();pg.fill('#sHora','07:00');pg.click('[data-act=sheetOk]');W(300)
+    for _ in range(120):
+        if not pg.evaluate('!!document.documentElement.dataset.calc'):break
+        pg.wait_for_timeout(250)
     pg.click('#app [data-act=toSug]');W();n=pg.locator('[data-act=sugOk]').count();ok('plano sugere paradas no caminho (na janela)',n>0,n)
-    calls.clear();pg.click('[data-act=sugAll]');W(9000)
+    calls.clear();pg.click('[data-act=sugAll]');W(1500)
+    for _ in range(240):
+        if not pg.evaluate('!!document.documentElement.dataset.calc'):break
+        pg.wait_for_timeout(250)
+    W(500)
     s=st();ps=s['trips'][0]['dias'][0]['paradas'];est=[x for x in ps if x.get('est')]
     ok('paradas sugeridas recebem local estimado ("Perto de …")',est and all(x['local'].startswith('Perto de ') for x in est),[x['local'] for x in ps])
     ok('estimativa usou a geometria da rota e o endereço reverso',any(c[0]=='rev' for c in calls) and any(c==('osrm',True) for c in calls),calls[:6])
@@ -98,6 +105,10 @@ with sync_playwright() as p:
     new=[x for x in ps2 if x['id'] not in {y['id'] for y in ps}]
     ok('parada só com horário é inserida no trajeto',len(new)==1 and new[0].get('est') and new[0]['trecho']['km']>0,new)
     W(5000)
+    for _ in range(120):
+        if not pg.evaluate('!!document.documentElement.dataset.calc'):break
+        pg.wait_for_timeout(250)
+    W(800)
     # custos do dia
     pg.click('#app details summary >> text=Custos do dia');W(100)
     pg.click('[data-act=ceEdit][data-k=ped]');W();pg.fill('#ceIn','42,50');pg.keyboard.press('Enter');W(300)

@@ -11,8 +11,9 @@ with sync_playwright() as p:
     txt=json.dumps(o,ensure_ascii=False)
     ok('arquivo tipo viagem',o['tipo']=='viagem' and o['app']=='Viajô')
     ok('sem nomes dos participantes','Ana Lúcia' not in txt and 'Rubens' not in txt and 'Guega' not in txt)
-    ok('sem endereço de casa','Rua das Acácias' not in txt and 'Chapecó' not in txt.split('"local"')[0] if False else 'Rua das Acácias' not in txt)
-    ok('sem endereço da família','Palmeiras' not in txt)
+    CASA=B['casa'].split(',')[0].strip();RUAS={x.strip() for x in __import__('re').findall(r'Rua [^,"·\\0-9]+',json.dumps(B,ensure_ascii=False))}-{CASA}
+    ok('sem endereço de casa',CASA not in txt,CASA)
+    ok('sem endereço da família',not [r for r in RUAS if r in txt],[r for r in RUAS if r in txt])
     ok('sem a rota guardada (ponto exato de casa)','"rota"' not in txt and '-27.10323' not in txt)
     ok('sem diário, telefone e reserva','"regs"' not in txt and '"tel"' not in txt and '"cod"' not in txt)
     ok('original intacto',pg.evaluate("()=>__V.S().trips.find(t=>/Férias/.test(t.nome)).pessoas.includes('Rubens')"))

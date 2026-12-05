@@ -9,7 +9,7 @@ AI={"app":"Viajô","tipo":"viagem","formato":"simples","viagem":{"nome":"Serra G
   {"saida":"09:00","destino":"Cambará do Sul (RS)","terreno":"terra","pernoite":{"tipo":"camping","valor":80}},
   {"saida":"08:00","volta_para_casa":True}
  ]}}
-GEO={'Gramado':(-29.37,-50.87),'Lages':(-27.81,-50.32),'Vacaria':(-28.51,-50.93),'Cambará':(-29.05,-50.14),'Rua Y':(-29.37,-50.87),'Rua das Acácias':(-27.10,-52.61),'Chapecó':(-27.10,-52.61),'Snowland':(-29.40,-50.85)}
+GEO={'Gramado':(-29.37,-50.87),'Lages':(-27.81,-50.32),'Vacaria':(-28.51,-50.93),'Cambará':(-29.05,-50.14),'Rua Y':(-29.37,-50.87),B['casa'].split(',')[0].strip():(-27.10,-52.61),'Chapecó':(-27.10,-52.61),'Snowland':(-29.40,-50.85)}
 calls=[]
 def net(r):
     u=urllib.parse.unquote(r.request.url)

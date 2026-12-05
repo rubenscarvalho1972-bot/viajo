@@ -1,0 +1,57 @@
+name: Testar com mapa real
+
+# Roda o app num navegador com o mapa de verdade (OSRM e Photon), em todas as viagens de teste,
+# aperta "Refazer o dia" em cada dia e gera um relatório. Não gera APK.
+on:
+  workflow_dispatch:
+    inputs:
+      viagem:
+        description: 'Só uma viagem (parte do nome). Vazio = todas'
+        required: false
+        default: ''
+  push:
+    branches: [teste]
+    paths:
+      - 'www/index.html'
+      - 'tests/mapa/**'
+      - '.github/workflows/testar-mapa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mapa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar navegador de teste
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Rodar com mapa real
+        env:
+          VIAGEM: ${{ github.event.inputs.viagem }}
+        run: python tests/mapa/real.py www/index.html tests/mapa/viagens.json relatorio
+      - name: Resumo
+        if: always()
+        run: test -f relatorio/relatorio.md && cat relatorio/relatorio.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Relatório como avisos (legíveis pela API, sem baixar arquivos)
+        if: always()
+        run: |
+          test -f relatorio/relatorio.md || exit 0
+          python3 - <<'PY'
+          c=open('relatorio/relatorio_curto.md').read(); t=c if '\n## ' in c else open('relatorio/relatorio.md').read()
+          parts=[t[i:i+3900] for i in range(0,len(t),3900)][:10]
+          for k,x in enumerate(parts):
+              x=x.replace('%','%25').replace('\r','').replace('\n','%0A')
+              print(f'::notice title=Relatorio {k+1}/{len(parts)}::{x}')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-mapa-real
+          path: relatorio/
