@@ -42,9 +42,9 @@ jobs:
       - name: Relatório como avisos (legíveis pela API, sem baixar arquivos)
         if: always()
         run: |
-          test -f relatorio/relatorio_curto.md || exit 0
+          test -f relatorio/relatorio.md || exit 0
           python3 - <<'PY'
-          t=open('relatorio/relatorio_curto.md').read()
+          t=open('relatorio/relatorio.md').read() if open('relatorio/relatorio_curto.md').read().count('
           parts=[t[i:i+3500] for i in range(0,len(t),3500)][:10]
           for k,x in enumerate(parts):
               x=x.replace('%','%25').replace('\r','').replace('\n','%0A')
