@@ -21,8 +21,15 @@ with sync_playwright() as p:
         if ONLY and ONLY.lower() not in trip['nome'].lower():continue
         pg=b.new_page(viewport={'width':390,'height':900});err=[];pg.on('pageerror',lambda e:err.append(str(e)))
         net={'ok':0,'falha':0}
+        calls=[];cons=[]
         def onresp(r):
-            if 'routing' in r.url or 'photon' in r.url:k=str(r.status);net[k]=net.get(k,0)+1
+            if 'routing' in r.url or 'photon' in r.url:
+                k=str(r.status);net[k]=net.get(k,0)+1
+                try:body=r.text()
+                except Exception:body=''
+                kind='rota' if 'routing' in r.url else ('reverso' if 'reverse' in r.url else 'busca')
+                calls.append(f"{kind} {r.status} {len(body)}b "+(r.url.split('?')[-1][:80] if kind!='rota' else str(r.url.count(';')+1)+' pontos')+(' '+body[:160].replace(chr(10),' ') if kind=='reverso' else ''))
+        pg.on('console',lambda m:cons.append(m.type+': '+m.text[:200]) if m.type in('error','warning') else None)
         pg.on('response',onresp)
         pg.on('requestfailed',lambda r:net.__setitem__('falha',net['falha']+1) if ('osrm' in r.url or 'routing' in r.url or 'photon' in r.url) else None)
         B=json.loads(json.dumps(B0));B['cur']=trip['id']
@@ -64,7 +71,7 @@ with sync_playwright() as p:
                     dd['depois']=foto(di)
                 else:dd['refazer']=None
             except Exception as e:dd['erro_teste']=str(e)[:300]
-            dd['erros_js']=list(err);err.clear()
+            dd['erros_js']=list(err);err.clear();dd['mapa']=list(calls);calls.clear();dd['console']=list(cons);cons.clear()
             rep.append(dd);print(trip['nome'],'dia',di+1,'ok' if not dd.get('erro_teste') else 'ERRO',flush=True)
         rep.append({'viagem':trip['nome'],'rede':net})
         pg.close()
@@ -87,6 +94,9 @@ for d in rep:
     L.append(f"## {d['viagem']} · dia {d['dia']} {'— OK' if not pr else '— VER'}")
     if d.get('refazer'):L.append(f"Refazer o dia: {d['refazer']['segundos']} s · {d['refazer']['aviso']}")
     for x in k.get('tela') or []:L.append('- '+x)
+    if pr:
+        for x in (d.get('mapa') or [])[:12]:L.append('    · '+x)
+        for x in (d.get('console') or [])[:4]:L.append('    · console '+x)
     for x in pr:L.append('  - **'+' · '.join(map(str,x))+'**')
     L.append('')
 L.insert(3,f'Dias com algo para ver: {prob}');L.insert(4,'')
