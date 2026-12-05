@@ -89,3 +89,12 @@ for d in rep:
     L.append('')
 L.insert(3,f'Dias com algo para ver: {prob}');L.insert(4,'')
 open(os.path.join(OUT,'relatorio.md'),'w').write('\n'.join(L));print('\n'.join(L[:6]))
+# curto: só os dias com algo para ver
+C=[];blk=[]
+for x in L+['## fim']:
+    if x.startswith('## '):
+        if blk and '— VER' in blk[0]:C+=blk
+        blk=[x]
+    elif blk:blk.append(x)
+    else:C.append(x)
+open(os.path.join(OUT,'relatorio_curto.md'),'w').write('\n'.join(C))

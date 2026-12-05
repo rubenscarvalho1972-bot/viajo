@@ -39,6 +39,17 @@ jobs:
       - name: Resumo
         if: always()
         run: test -f relatorio/relatorio.md && cat relatorio/relatorio.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Relatório como avisos (legíveis pela API, sem baixar arquivos)
+        if: always()
+        run: |
+          test -f relatorio/relatorio_curto.md || exit 0
+          python3 - <<'PY'
+          t=open('relatorio/relatorio_curto.md').read()
+          parts=[t[i:i+3500] for i in range(0,len(t),3500)][:10]
+          for k,x in enumerate(parts):
+              x=x.replace('%','%25').replace('\r','').replace('\n','%0A')
+              print(f'::notice title=Relatorio {k+1}/{len(parts)}::{x}')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -20,6 +20,8 @@ def route(r):
             if i+1<len(cs):
                 n=cs[i+1]
                 if min(c[1],n[1])<-52 and max(c[1],n[1])>-50.6 and abs(c[0]-n[0])<1.2:ex.append((-27.40,-51.22))
+                # BR-282: entre o oeste e o litoral a estrada passa por Lages
+                if min(c[1],n[1])<-50.9 and max(c[1],n[1])>-49.6 and -28.2<c[0]<-26.9 and -28.2<n[0]<-26.9:ex.append((-27.8166,-50.3259))
         cs=ex
         km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3;mn=km/70*60
         return r.fulfill(status=200,content_type='application/json',body=json.dumps({'code':'Ok','routes':[{'distance':km*1000,'duration':mn*60,'geometry':{'coordinates':[[c[1],c[0]] for c in cs]},'legs':[{'distance':km*1000,'duration':mn*60}]}]}))
