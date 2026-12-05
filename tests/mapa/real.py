@@ -90,6 +90,12 @@ for d in rep:
     # paradas sem lugar ou fora do Brasil
     for q in k.get('paradas') or []:
         if q['geo'] and not(-34<q['geo'][0]<6 and -74<q['geo'][1]<-34):pr.append([f"{q['local']} fora do Brasil"])
+    def mins(x):
+        h=x.split(' · ')[0]
+        return int(h[:2])*60+int(h[3:5])+(1440 if '+1' in h[:8] else 0) if h[:2].isdigit() else None
+    sc=k.get('tela') or []
+    for a_,b_ in zip(sc,sc[1:]):
+        if ' · Descanso · ' in a_ and 'Refeição' in b_ and mins(a_) is not None and mins(b_) is not None and mins(b_)-mins(a_)<=60:pr.append(['descanso até 1 h antes do almoço: '+a_[:20]+' → '+b_[:20]])
     prob+=bool(pr)
     L.append(f"## {d['viagem']} · dia {d['dia']} {'— OK' if not pr else '— VER'}")
     if d.get('refazer'):L.append(f"Refazer o dia: {d['refazer']['segundos']} s · {d['refazer']['aviso']}")

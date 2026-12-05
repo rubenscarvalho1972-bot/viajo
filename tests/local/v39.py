@@ -47,6 +47,10 @@ with sync_playwright() as p:
         h.load(G);h.tap(f'#app [data-act=day][data-i="{di}"]',0,600);h.idle()
         h.tap('#app [data-act=redoDay]',0,500);h.tap('#sheet [data-act=sheetOk]',0,300);waitredo(h)
         a=[(q['local'],q['tipo']) for q in T(di)]
+        def mins(x):
+            h=x.split(' · ')[0];return int(h[:2])*60+int(h[3:5])+(1440 if '+1' in h[:8] else 0) if h[:2].isdigit() else None
+        sc=h.screen();gap=[(a,b) for a,b in zip(sc,sc[1:]) if ' · Descanso · ' in a and 'Refeição' in b and mins(a) is not None and mins(b) is not None and mins(b)-mins(a)<=60]
+        ok(f'R4 dia {di+1} sem descanso até 1 h antes do almoço',not gap,(gap,sc))
         ok(f'R4 dia {di+1} refeito sem problema',not h.coer() and not alerts(h),(h.coer(),alerts(h)))
         h.tap('#app [data-act=redoDay]',0,500);h.tap('#sheet [data-act=sheetOk]',0,300);waitredo(h)
         b=[(q['local'],q['tipo']) for q in T(di)]
