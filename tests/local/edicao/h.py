@@ -9,9 +9,12 @@ PL={'florianópolis':(-27.5973,-48.5496,'Florianópolis, SC'),'lages':(-27.8166,
 def route(r):
     u=r.request.url
     if 'routing.openstreetmap' in u:
-        m=re.search(r'driving/([-\d.]+),([-\d.]+);([-\d.]+),([-\d.]+)',u);lo1,la1,lo2,la2=map(float,m.groups())
-        km=hav((la1,lo1),(la2,lo2))*1.3;mn=km/70*60
-        return r.fulfill(status=200,content_type='application/json',body=json.dumps({'code':'Ok','routes':[{'distance':km*1000,'duration':mn*60,'geometry':{'coordinates':[[lo1,la1],[lo2,la2]]},'legs':[{'distance':km*1000,'duration':mn*60}]}]}))
+        cs=[(float(la),float(lo)) for lo,la in re.findall(r'([-\d.]+),([-\d.]+)',u.split('/driving/')[1].split('?')[0])]
+        # como o mapa real: Florianópolis → Chapecó direto sai pelo norte (BR-280, Rio Negrinho)
+        if len(cs)==2 and {round(cs[0][0]),round(cs[1][0])}=={-28,-27} and min(c[1] for c in cs)<-52 and max(c[1] for c in cs)>-49:
+            mid=[(-26.25,-49.52),(-26.24,-50.80)];cs=[cs[0]]+(mid if cs[0][1]>cs[1][1] else mid[::-1])+[cs[1]]
+        km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3;mn=km/70*60
+        return r.fulfill(status=200,content_type='application/json',body=json.dumps({'code':'Ok','routes':[{'distance':km*1000,'duration':mn*60,'geometry':{'coordinates':[[c[1],c[0]] for c in cs]},'legs':[{'distance':km*1000,'duration':mn*60}]}]}))
     if 'photon' in u:
         q=re.search(r'[?&]q=([^&]*)',u);q=(q and __import__('urllib.parse').parse.unquote_plus(q.group(1)).lower()) or ''
         f=[]
