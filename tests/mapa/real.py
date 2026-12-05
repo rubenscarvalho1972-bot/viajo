@@ -21,7 +21,9 @@ with sync_playwright() as p:
         if ONLY and ONLY.lower() not in trip['nome'].lower():continue
         pg=b.new_page(viewport={'width':390,'height':900});err=[];pg.on('pageerror',lambda e:err.append(str(e)))
         net={'ok':0,'falha':0}
-        pg.on('requestfinished',lambda r:net.__setitem__('ok',net['ok']+1) if ('osrm' in r.url or 'routing' in r.url or 'photon' in r.url) else None)
+        def onresp(r):
+            if 'routing' in r.url or 'photon' in r.url:k=str(r.status);net[k]=net.get(k,0)+1
+        pg.on('response',onresp)
         pg.on('requestfailed',lambda r:net.__setitem__('falha',net['falha']+1) if ('osrm' in r.url or 'routing' in r.url or 'photon' in r.url) else None)
         B=json.loads(json.dumps(B0));B['cur']=trip['id']
         pg.goto('file://'+os.path.join(HERE,'..','local','edicao','blank.html'))
@@ -53,7 +55,7 @@ with sync_playwright() as p:
                     s=time.time();bt.first.click();pg.wait_for_timeout(500)
                     pg.locator('#sheet [data-act=sheetOk]').first.click()
                     fim=''
-                    for _ in range(600):
+                    for _ in range(1200):
                         tt=pg.inner_text('#toast') if pg.locator('#toast').count() else ''
                         if 'Dia refeito' in tt or 'Sem internet' in tt or 'Não consegui' in tt:fim=tt;break
                         pg.wait_for_timeout(300)
@@ -72,7 +74,7 @@ json.dump(rep,open(os.path.join(OUT,'relatorio.json'),'w'),ensure_ascii=False,in
 L=['# Teste com mapa real','',f'Tempo total: {round((time.time()-t0)/60)} min','']
 prob=0
 for d in rep:
-    if 'rede' in d:L.append(f"_{d['viagem']}: chamadas ao mapa ok {d['rede']['ok']}, falhas {d['rede']['falha']}_");L.append('');continue
+    if 'rede' in d:L.append(f"_{d['viagem']}: chamadas ao mapa ok {d['rede']}_");L.append('');continue
     k=d.get('depois') or d.get('antes') or {}
     pr=(k.get('verificador') or [])+[[a] for a in (k.get('alertas_do_app') or [])]
     if d.get('erro_teste'):pr.append(['teste não conseguiu: '+d['erro_teste']])

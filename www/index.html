@@ -271,8 +271,13 @@ function syncDays(t){const ds=datesBetween(t.inicio,t.fim);const old=t.dias||[];
 const GEO='https://photon.komoot.io',ROUTER='https://routing.openstreetmap.de/routed-car/route/v1/driving/';
 const UFS={'Acre':'AC','Alagoas':'AL','Amapá':'AP','Amazonas':'AM','Bahia':'BA','Ceará':'CE','Distrito Federal':'DF','Espírito Santo':'ES','Goiás':'GO','Maranhão':'MA','Mato Grosso':'MT','Mato Grosso do Sul':'MS','Minas Gerais':'MG','Pará':'PA','Paraíba':'PB','Paraná':'PR','Pernambuco':'PE','Piauí':'PI','Rio de Janeiro':'RJ','Rio Grande do Norte':'RN','Rio Grande do Sul':'RS','Rondônia':'RO','Roraima':'RR','Santa Catarina':'SC','São Paulo':'SP','Sergipe':'SE','Tocantins':'TO'};
 let lastReq=0;
-async function jget(url){const dl=1100-(Date.now()-lastReq);if(dl>0)await new Promise(r=>setTimeout(r,dl));lastReq=Date.now();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);
-  try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'}});if(!r.ok)throw new Error(''+(r.status===400?'O mapa não achou estrada até esse ponto. Fora de estrada, use Ler GPX ou digite km e tempo no lápis.':'O mapa não respondeu agora. Tente de novo ou digite km e tempo no lápis.'));return await r.json()}
+/* uma chamada ao mapa por vez, com 1,1 s entre elas (os servidores públicos limitam); servidor ocupado (429/5xx): espera e tenta de novo */
+/* contas do mapa em andamento (vários ao mesmo tempo): marca na página enquanto houver alguma */
+let _calcN=0;const calcOn=k=>{_calcN=Math.max(0,_calcN+k);if(_calcN)document.documentElement.dataset.calc='1';else delete document.documentElement.dataset.calc};
+let _jq=Promise.resolve();
+function jget(url){const run=_jq.then(()=>jget1(url,0));_jq=run.catch(()=>{});return run}
+async function jget1(url,tries){const dl=1100-(Date.now()-lastReq);if(dl>0)await new Promise(r=>setTimeout(r,dl));lastReq=Date.now();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);
+  try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'}});if((r.status===429||r.status>=500)&&tries<3){clearTimeout(tm);await new Promise(z=>setTimeout(z,2000*(tries+1)));return jget1(url,tries+1)}if(!r.ok)throw new Error(''+(r.status===400?'O mapa não achou estrada até esse ponto. Fora de estrada, use Ler GPX ou digite km e tempo no lápis.':'O mapa não respondeu agora. Tente de novo ou digite km e tempo no lápis.'));return await r.json()}
   catch(e){if(e.name==='AbortError')throw new Error('O mapa demorou para responder. Tente de novo ou informe os km à mão.');if(e instanceof TypeError)throw new Error(navigator.onLine===false?'Sem internet agora. Informe os km à mão.':'Não foi possível acessar o mapa. Confira a internet.');throw e}
   finally{clearTimeout(tm)}}
 function parseCoords(v){const m=String(v||'').trim().match(/^(-?\d{1,3}(?:\.\d+)?)\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)$/);if(!m)return null;const lat=+m[1],lon=+m[2];return Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat,lon,label:lat.toFixed(5)+', '+lon.toFixed(5)}:null}
@@ -314,7 +319,7 @@ function estSpan(t,d,p,r){const ps=d.paradas,i=ps.indexOf(p),end=dayEnd(d),tot=r
   const kmTo=(x,y)=>ps.slice(x+1,y+1).reduce((a,q)=>a+(+q.trecho?.km||0),0);const A=ia===0?0:routePos(r,ps[ia].geo),Bq=ps[ib],B=(Bq===end||!Bq?.geo)?tot:routePos(r,Bq.geo);
   if(A==null||B==null||B<A)return null;const kA=kmTo(ia,i),kB=kmTo(ia,ib);return {A,B,f:kB>0?Math.max(0.02,Math.min(0.98,kA/kB)):0.5}}
 async function revGeo(pt){const j=await jget(GEO+'/reverse?lat='+pt.lat.toFixed(5)+'&lon='+pt.lon.toFixed(5)+'&limit=1');const pr=j.features?.[0]?.properties;if(!pr)return null;const uf=UFS[pr.state]||pr.state||'';const city=pr.city||pr.town||pr.village||pr.county||pr.district||pr.name||'';if(!city)return null;return city+(uf&&uf!==city?' ('+uf+')':'')}
-async function estimateStops(t,list,silent){let ok=0,fail='';for(const {di,p} of list){try{const d=t.dias[di];if(!d||!d.paradas.includes(p)||!p.est)continue;const snap=p.local;const r=await dayGeom(t,di);if(!d.paradas.includes(p)||!p.est||p.local!==snap)continue;const i=d.paradas.indexOf(p);const dk=d.paradas.reduce((a,q,k)=>a+(k?+q.trecho?.km||0:0),0);const km=d.paradas.slice(1,i+1).reduce((a,q)=>a+(+q.trecho?.km||0),0);const sp=estSpan(t,d,p,r);const pt=sp?pointAt(r,sp.A+(sp.B-sp.A)*sp.f,null):pointAt(r,km,dk);if(!pt)continue;const lab=await revGeo(pt);if(!lab||!d.paradas.includes(p)||!p.est||p.local!==snap)continue;p.local='Perto de '+lab;p.geo={lat:pt.lat,lon:pt.lon,label:p.local};p.kmDia=Math.round(km);p.sug=false;ok++}catch(e){fail=e.message}}
+async function estimateStops(t,list,silent){let ok=0,fail='';calcOn(1);try{for(const {di,p} of list){try{const d=t.dias[di];if(!d||!d.paradas.includes(p)||!p.est)continue;const snap=p.local;const r=await dayGeom(t,di);if(!d.paradas.includes(p)||!p.est||p.local!==snap)continue;const i=d.paradas.indexOf(p);const dk=d.paradas.reduce((a,q,k)=>a+(k?+q.trecho?.km||0:0),0);const km=d.paradas.slice(1,i+1).reduce((a,q)=>a+(+q.trecho?.km||0),0);const sp=estSpan(t,d,p,r);const pt=sp?pointAt(r,sp.A+(sp.B-sp.A)*sp.f,null):pointAt(r,km,dk);if(!pt)continue;const lab=await revGeo(pt);if(!lab||!d.paradas.includes(p)||!p.est||p.local!==snap)continue;p.local='Perto de '+lab;p.geo={lat:pt.lat,lon:pt.lon,label:p.local};p.kmDia=Math.round(km);p.sug=false;ok++}catch(e){fail=e.message}}}finally{calcOn(-1)}
   save();const r=route();if((r==='plano'||r==='roteiro')&&!$('#ov').classList.contains('show'))render();if(ok&&silent!==2)toast(ok>1?ok+' locais estimados pelo horário':'Local estimado pelo horário');else if(fail&&!silent)toast('Local não estimado: '+fail+'. Toque na parada para informar.')}
 function openFech(t,di){const c=calc(t),d=allDays(t)[di],closed=(t.fech||{})[d.id],fim=t.status==='concluida';
   const endS=dayEnd(d),semCh=!closed&&!fim&&endS&&!c.ch[endS.id];openSheet((closed?'Fechamento':'Encerrar')+' · Dia '+(di+1),(semCh?`<div class="alert" style="margin:0">${ic('warn',20)}<div class="sm">Chegada em ${esc(short(endS.local))} não registrada. Ao encerrar, ela é registrada com os dados abaixo.</div></div><div class="sec" style="gap:10px">${fld('fTs','Hora da chegada',(d.data||nowL().slice(0,10))+'T'+(endS.hora||nowL().slice(11,16)),'datetime-local')}${fld('fHod','Hodômetro (se souber)','','text','inputmode="numeric"')}</div>`:'')+dayReport(t,c,di)+`<label class="lbl" for="rRel">Relato do dia</label><textarea class="inp" id="rRel" style="height:120px;font-size:16px" placeholder="Como foi o dia? Estrada, lugares, imprevistos.">${esc((t.relatos||{})[d.id]||'')}</textarea>`+(closed?`<div class="xs mu">Encerrado em ${fdt(closed)}.</div><button class="btn o s" style="width:100%" data-act="reopenDay" data-i="${di}">Reabrir o dia</button>`:fim?'':`<div class="xs mu">${di<allDays(t).length-1?`Depois de encerrar, os próximos gastos contam para o dia ${di+2}.`:'É o último dia do plano. Se a viagem continuar, use "Acrescentar dia extra" no Diário.'}</div>`),()=>{t.relatos=t.relatos||{};const v=val('rRel').trim();if(v)t.relatos[d.id]=v;else delete t.relatos[d.id];if(semCh){const o={id:uid(),tipo:'chegada',pid:endS.id,ts:val('fTs')||nowL(),hod:pn(val('fHod'))||0,semReg:true};if(o.hod>0){const bad=hodCheck(t,o);if(bad){toast(bad);return false}}t.regs.push(o)}if(!closed&&!fim){t.fech=t.fech||{};t.fech[d.id]=nowL();ui.after=()=>setTimeout(()=>askBackup('Dia '+(di+1)+' encerrado. Salve o backup do dia (um toque).'),300)}return true},{ok:closed||fim?'Salvar relato':'Encerrar o dia '+(di+1),nofocus:true})}
@@ -382,7 +387,8 @@ const SPD={estrada:80,terra:40,offroad:25,trilha:15};
 const hm=x=>{if(!x)return null;const [a,b]=String(x).split(':');const v=(+a)*60+(+b||0);return isFinite(v)?v:null};
 /* hora digitada pelo usuário: parada estimada antiga (sem horaAuto) guardava a hora calculada, não conta */
 const typedH=p=>!!p.hora&&(p.horaAuto===false||(!p.est&&!p.horaAuto));
-const absH=(h,ref)=>h==null||ref==null?h:[h-1440,h,h+1440,h+2880].reduce((a,b)=>Math.abs(b-ref)<Math.abs(a-ref)?b:a);
+/* hora digitada em minutos absolutos: a mais perto da hora de referência, mas nunca mais de 8 h depois dela (06:30 numa chegada às 20:00 é atraso, não a manhã seguinte) */
+const absH=(h,ref)=>{if(h==null||ref==null)return h;const c=[h-1440,h,h+1440,h+2880].filter(x=>x<=ref+480);return c.length?c.reduce((a,b)=>Math.abs(b-ref)<Math.abs(a-ref)?b:a):h};
 const clk=m=>{m=Math.round(m);m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
 const legMin=tr=>(+tr?.min)||((+tr?.km||0)/(SPD[tr?.terreno||'estrada']||60)*60);
 const CRIT={almIni:'11:30',almFim:'12:30',descanso:120,tanque:50};
@@ -1165,7 +1171,7 @@ const distToRoute=(r,g)=>{let m=Infinity;(r.pts||[]).forEach(q=>{const x=hav(q,[
 async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   const off=x=>['offroad','trilha'].includes(x?.terreno||'estrada');
   const todo=t.dias.map((d,di)=>({d,di})).filter(({d})=>_sig[d.id]!==daySig(d)||d.paradas.some((p,i)=>i>0&&p.trecho?.conf&&!off(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)));
-  if(!todo.length)return;replanBusy=true;document.documentElement.dataset.calc='1';let ch=false;
+  if(!todo.length)return;replanBusy=true;calcOn(1);let ch=false;
   /* trecho de estrada com km impossível para a distância entre os pontos (dado velho, lugar trocado): refaz pelo mapa, uma vez por situação */
   todo.forEach(({d})=>d.paradas.forEach((p,i)=>{if(!i)return;const pr=d.paradas[i-1],tr=p.trecho;if(!tr||off(tr)||tr.conf||tr.bad||!pr.geo||!p.geo)return;const lr=hav([+pr.geo.lat,+pr.geo.lon],[+p.geo.lat,+p.geo.lon]),km=+tr.km||0;if(!((lr>5&&km<lr*0.85)||km>lr*5+100))return;
     const k=[pr.geo.lat,pr.geo.lon,p.geo.lat,p.geo.lon,km].join();if(_heal[p.id]===k)return;_heal[p.id]=k;tr.conf=true;delete autoFail[p.id];ch=true}));
@@ -1180,7 +1186,7 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
         if(out.length){await estimateStops(t,out.map(p=>({di,p})),2);out.forEach(p=>{const i=d.paradas.indexOf(p);[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!off(q.trecho)&&p.geo){q.trecho.conf=true;delete q.trecho.bad;delete autoFail[q.id]}})});ch=true}}catch(e){}}}
     if(ch){while(autoBusy)await new Promise(r=>setTimeout(r,150));await autoLegs(t)}
     t.dias.forEach(d=>{_sig[d.id]=daySig(d);const g=d.paradas[0]?.geo;if(g)_org[d.id]=[+g.lat,+g.lon]})}
-  finally{replanBusy=false;delete document.documentElement.dataset.calc}
+  finally{replanBusy=false;calcOn(-1)}
   if(ch){save();render()}}
 /* conferência do dia: o que não pode acontecer num plano */
 function dayIssues(t,di){const d=t.dias[di],ps=d.paradas,out=[],H=(a,b)=>hav([+a.lat,+a.lon],[+b.lat,+b.lon]);
@@ -1196,13 +1202,13 @@ function dayIssues(t,di){const d=t.dias[di],ps=d.paradas,out=[],H=(a,b)=>hav([+a
 let autoBusy=false;const autoFail={};
 async function autoLegs(t){if(autoBusy||!t||t.lock||t.status!=='plano')return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   const todo=[];t.dias.forEach((d,di)=>d.paradas.forEach((p,i)=>{const tr=p.trecho;if(i>0&&tr&&tr.conf&&!['offroad','trilha'].includes(tr.terreno||'estrada')&&!(autoFail[p.id]>Date.now()-60000))todo.push({d,di,p,prev:d.paradas[i-1]})}));
-  if(!todo.length)return;autoBusy=true;document.documentElement.dataset.calc='1';let n=0,bad=0;
+  if(!todo.length)return;autoBusy=true;calcOn(1);let n=0,bad=0;
   try{for(const x of todo){if(!x.d.paradas.includes(x.p)||x.d.paradas[x.d.paradas.indexOf(x.p)-1]!==x.prev||!x.p.trecho?.conf)continue;const tr0=x.p.trecho,still=()=>x.d.paradas.includes(x.p)&&x.d.paradas[x.d.paradas.indexOf(x.p)-1]===x.prev&&x.p.trecho===tr0&&tr0.conf;
       try{const a=await ensureGeo(t,x.prev),b=await ensureGeo(t,x.p);const r=await roadRoute(a,b,x.di,t);const lr=hav([+a.lat,+a.lon],[+b.lat,+b.lon]);
         if(!still())continue;if(lr<2&&r.km>=0&&r.km<5){r.km=Math.round(r.km*10)/10;r.min=Math.max(0,Math.round(+r.min||0))}else if(!(r.km>0)||r.km<lr*0.85||r.km>lr*3+80||(r.min>0&&r.km/(r.min/60)<8)){x.p.trecho.bad=true;bad++;autoFail[x.p.id]=Date.now();continue}
         x.p.trecho=Object.assign({},x.p.trecho,{km:r.km,min:r.min,ok:true});delete x.p.trecho.conf;delete x.p.trecho.bad;n++}
       catch(e){autoFail[x.p.id]=Date.now()}}}
-  finally{autoBusy=false;delete document.documentElement.dataset.calc}
+  finally{autoBusy=false;calcOn(-1)}
   if(n||bad){save();render();if(n)toast(n===1?'Trecho recalculado pelo mapa':n+' trechos recalculados pelo mapa')}}
 if(typeof window!=='undefined')window.addEventListener('online',()=>{const t=T();if(t)autoLegs(t)});
 /* calcula sozinho a rota até o destino quando os km estão em branco */

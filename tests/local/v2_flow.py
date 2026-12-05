@@ -80,7 +80,11 @@ with sync_playwright() as p:
     pg.click('[data-act=day][data-i="0"]');W()
     pg.click('.stop >> nth=0');W();pg.fill('#sHora','07:00');pg.click('[data-act=sheetOk]');W(300)
     pg.click('#app [data-act=toSug]');W();n=pg.locator('[data-act=sugOk]').count();ok('plano sugere paradas no caminho (na janela)',n>0,n)
-    calls.clear();pg.click('[data-act=sugAll]');W(9000)
+    calls.clear();pg.click('[data-act=sugAll]');W(1500)
+    for _ in range(240):
+        if not pg.evaluate('!!document.documentElement.dataset.calc'):break
+        pg.wait_for_timeout(250)
+    W(500)
     s=st();ps=s['trips'][0]['dias'][0]['paradas'];est=[x for x in ps if x.get('est')]
     ok('paradas sugeridas recebem local estimado ("Perto de …")',est and all(x['local'].startswith('Perto de ') for x in est),[x['local'] for x in ps])
     ok('estimativa usou a geometria da rota e o endereço reverso',any(c[0]=='rev' for c in calls) and any(c==('osrm',True) for c in calls),calls[:6])

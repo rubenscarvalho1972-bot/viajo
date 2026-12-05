@@ -60,7 +60,7 @@ with sync_playwright() as p:
     while h.pg.locator('#app .stop[data-act]').count()>2:
         h.tap('#app .stop[data-act]',1);h.tap('#sheet [data-act=sheetDel]');h.tap('#sheet [data-act=sheetOk]',0,1500)
     h.pg.wait_for_timeout(2500)
-    if h.pg.locator('#app [data-act=toSug]').count():h.tap('#app [data-act=toSug]');h.tap('#sheet button:has-text("Aceitar todas")',0,9000)
+    if h.pg.locator('#app [data-act=toSug]').count():h.tap('#app [data-act=toSug]');h.tap('#sheet button:has-text("Aceitar todas")',0,1500);h.idle(60000)
     gs=[q.get('geo',{}).get('lat') for q in h.trip()['dias'][3]['paradas'][1:-1]]
     ok('sugestões da volta ficam no caminho da ida (nada ao norte de -26,9)',gs and all(g is not None and g<-26.9 for g in gs),gs)
     ok('sem erros de JS',not h.err,h.err)
