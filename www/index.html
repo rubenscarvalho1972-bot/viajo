@@ -275,7 +275,7 @@ let lastReq=0;
 /* contas do mapa em andamento (vários ao mesmo tempo): marca na página enquanto houver alguma */
 let _calcN=0;const calcOn=k=>{_calcN=Math.max(0,_calcN+k);if(_calcN)document.documentElement.dataset.calc='1';else delete document.documentElement.dataset.calc};
 let _jq=Promise.resolve();
-function jget(url){const run=_jq.then(()=>jget1(url,0));_jq=run.catch(()=>{});return run}
+function jget(url){return jget1(url,0)}
 async function jget1(url,tries){const dl=1100-(Date.now()-lastReq);if(dl>0)await new Promise(r=>setTimeout(r,dl));lastReq=Date.now();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);
   try{const r=await fetch(url,{signal:ac.signal,headers:{Accept:'application/json'}});if((r.status===429||r.status>=500)&&tries<3){clearTimeout(tm);await new Promise(z=>setTimeout(z,2000*(tries+1)));return jget1(url,tries+1)}if(!r.ok)throw new Error(''+(r.status===400?'O mapa não achou estrada até esse ponto. Fora de estrada, use Ler GPX ou digite km e tempo no lápis.':'O mapa não respondeu agora. Tente de novo ou digite km e tempo no lápis.'));return await r.json()}
   catch(e){if(e.name==='AbortError')throw new Error('O mapa demorou para responder. Tente de novo ou informe os km à mão.');if(e instanceof TypeError)throw new Error(navigator.onLine===false?'Sem internet agora. Informe os km à mão.':'Não foi possível acessar o mapa. Confira a internet.');throw e}
