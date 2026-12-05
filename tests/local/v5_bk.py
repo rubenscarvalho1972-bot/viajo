@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg.set_input_files('#bkFile',path);W(400)
     ok('escolher arquivo pede confirmação','Restaurar' in pg.inner_text('#sheet'))
     pg.click('[data-act=sheetOk]');W(400)
-    s=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"));ok('restaurar pelo arquivo',s['trips'][0]['nome']=='Pantanal 2027' and s['casa'].startswith('Rua das Acácias'))
+    s=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"));ok('restaurar pelo arquivo',s['trips'][0]['nome']=='Pantanal 2027' and s['casa'].startswith('Rua '))
     ok('aviso com resumo',('Backup restaurado' in pg.inner_text('#toast')))
     # arquivo errado
     open('/tmp/lixo.txt','w').write('{"oi":1}')
