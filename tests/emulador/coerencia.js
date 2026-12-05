@@ -15,7 +15,7 @@
     try { sm = simulate(t); } catch (e) { add(N, 'viagem', 'cálculo de horários deu erro', String(e)); }
     try { c = calc(t); } catch (e) { add(N, 'viagem', 'cálculo de custos deu erro', String(e)); }
     // horário mostrado na tela: o digitado, ou o calculado quando é automático ou vazio
-    const shown = (p, i) => { if (!i) return hm(p.hora); const a = sm && sm.arr[p.id]; if ((p.horaAuto || !p.hora) && a != null) return Math.round(a / 15) * 15; return hm(p.hora); };
+    const shown = (p, i) => { if (!i) return hm(p.hora); const a = sm && sm.arr[p.id]; const typed = !!p.hora && (p.horaAuto === false || (!p.est && !p.horaAuto)); if (!typed && a != null) return Math.round(a / 15) * 15; return hm(p.hora); };
     const legs = {};
     (t.dias || []).forEach((d, di) => {
       const D = `dia ${di + 1}`;

@@ -24,7 +24,7 @@ with sync_playwright() as p:
     h.tap('#sheet button[data-act=close]');
     if h.pg.locator('#ov.show').count():h.tap('#sheet [data-act=sheetOk]')
     # pergunta de ordem quando a parada seguinte não tem hora digitada
-    h.load();h.tap('#app .stop[data-act]',1);h.fill('#sHora','14:00');h.tap('#sheet [data-act=sheetOk]',0,700)
+    h.load();h.tap('#app .stop[data-act]',1);h.fill('#sHora','14:00');h.tap('#sheet [data-act=sheetOk]',0,700);h.idle()
     ok('hora depois de Lages (sem hora digitada) pergunta a ordem','Ordem' in (h.pg.inner_text('#shT') if h.pg.locator('#ov.show').count() else ''))
     h.tap('#sheet [data-act=sheetOk]',0,3000)
     ps=T();rf=[q for q in ps if q['tipo']=='refeicao'][0];names=[q['local'][:12] for q in ps]

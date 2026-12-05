@@ -13,6 +13,14 @@ def route(r):
         # como o mapa real: Florianópolis → Chapecó direto sai pelo norte (BR-280, Rio Negrinho)
         if len(cs)==2 and {round(cs[0][0]),round(cs[1][0])}=={-28,-27} and min(c[1] for c in cs)<-52 and max(c[1] for c in cs)>-49:
             mid=[(-26.25,-49.52),(-26.24,-50.80)];cs=[cs[0]]+(mid if cs[0][1]>cs[1][1] else mid[::-1])+[cs[1]]
+        # BR-282: entre Chapecó e Lages a estrada passa por Campos Novos
+        ex=[]
+        for i,c in enumerate(cs):
+            ex.append(c)
+            if i+1<len(cs):
+                n=cs[i+1]
+                if min(c[1],n[1])<-52 and max(c[1],n[1])>-50.6 and abs(c[0]-n[0])<1.2:ex.append((-27.40,-51.22))
+        cs=ex
         km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3;mn=km/70*60
         return r.fulfill(status=200,content_type='application/json',body=json.dumps({'code':'Ok','routes':[{'distance':km*1000,'duration':mn*60,'geometry':{'coordinates':[[c[1],c[0]] for c in cs]},'legs':[{'distance':km*1000,'duration':mn*60}]}]}))
     if 'photon' in u:
@@ -35,8 +43,13 @@ class H:
         s.pg.add_init_script("{const T=new Date('2026-12-04T17:00:00-03:00').getTime(),f=Date.now,o=T-f();Date.now=()=>f()+o;const _D=Date;Date=class extends _D{constructor(...a){if(a.length)super(...a);else super(_D.now())}static now(){return _D.now()}}}")
         B=json.load(open(SRC))['dados'];B['cur']='p4gq36i3';s.st0=B
         s.JS=open('/home/claude/viajo-repo/tests/emulador/coerencia.js').read();s.JS=s.JS[s.JS.index('() =>'):]
+    def idle(s,ms=25000):
+        s.pg.wait_for_timeout(250)
+        for _ in range(ms//250):
+            if not s.pg.evaluate('()=>!!document.documentElement.dataset.calc'):break
+            s.pg.wait_for_timeout(250)
     def load(s,state=None):
-        s.pg.goto(U);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(state or s.st0));s.pg.goto(U+'#plano');s.pg.reload();s.pg.wait_for_timeout(600);s.taps=0
+        s.pg.goto('file:///home/claude/viajo-repo/tests/local/edicao/blank.html');s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(state or s.st0));s.pg.goto(U+'#plano');s.pg.wait_for_timeout(600);s.idle();s.taps=0
     def tap(s,sel,n=0,wait=450):
         s.pg.locator(sel).nth(n).click();s.taps+=1;s.pg.wait_for_timeout(wait)
     def fill(s,sel,v):s.pg.fill(sel,v)
