@@ -1146,7 +1146,7 @@ async function redoDay(t,di){const d=t.dias[di];if(!d||ui.redoBusy!=null)return;
   fixDayHours(t,di);save();render();
   if(nps.length){await estimateStops(t,nps,true);nps.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!off(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});for(let k=0;k<4;k++){while(autoBusy)await new Promise(r=>setTimeout(r,200));await autoLegs(t);if(!d.paradas.some(p=>p.trecho?.conf&&!off(p.trecho)&&!p.trecho.bad))break}fixDayHours(t,di)}
   t.dias.forEach(x=>{_sig[x.id]=daySig(x)});save();render();
-  const bad=d.paradas.some(p=>p.trecho?.bad);toast(bad?'Dia refeito. Um trecho ficou em vermelho: confira o lugar.':'Dia refeito pelo mapa.')}
+  const bad=d.paradas.some(p=>p.trecho?.bad),sem=d.paradas.filter((p,i)=>i>0&&p.trecho?.conf&&!off(p.trecho)).length;toast(sem?'Não consegui falar com o mapa: '+sem+(sem>1?' trechos ficaram':' trecho ficou')+' sem conta. Tente de novo com internet.':bad?'Dia refeito. Um trecho ficou em vermelho: confira o lugar.':'Dia refeito pelo mapa.')}
   finally{ui.redoBusy=null}}
 /* CAMINHO ÚNICO DO DIA: depois de qualquer mudança, (1) trechos marcados pelo mapa, (2) paradas "perto de…" que saíram do trajeto real do dia são recolocadas,
    (3) trechos em volta delas refeitos; horários e custos saem do simulate/calc no render; (4) a conferência (dayIssues) mostra o que ainda não fecha. */
@@ -1169,6 +1169,7 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
 function dayIssues(t,di){const d=t.dias[di],ps=d.paradas,out=[],H=(a,b)=>hav([+a.lat,+a.lon],[+b.lat,+b.lon]);
   ps.forEach((p,i)=>{if(!i)return;const pr=ps[i-1],tr=p.trecho||{},km=+tr.km||0,mn=+tr.min||0,nm=short(p.local||stopTitle(p));
     if(tr.bad)out.push('o mapa não achou caminho até '+nm);
+    if(tr.conf&&autoFail[p.id]&&!['offroad','trilha'].includes(tr.terreno||'estrada'))out.push('o trecho até '+nm+' ainda não foi calculado pelo mapa (sem internet?)');
     if(km>0&&mn>0&&km/(mn/60)>130)out.push('velocidade impossível até '+nm);
     if(p.geo&&(+p.geo.lat>6||+p.geo.lat<-34.5||+p.geo.lon>-28||+p.geo.lon<-74.5))out.push(nm+' está fora do Brasil');
     if(pr.geo&&p.geo&&km>0&&!tr.conf){const lr=H(pr.geo,p.geo);if(lr>5&&km<lr*0.85)out.push('o trecho até '+nm+' é menor que a distância real')}
