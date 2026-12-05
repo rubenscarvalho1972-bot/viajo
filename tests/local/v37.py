@@ -1,6 +1,6 @@
 # Edições no dia (pedido do Rubens 04/12): apagar junta e recalcula sozinho; link "mapa" não leva ao início;
 # pergunta de ordem com vizinho sem hora; parada estimada com hora velha; parada estimada movida é recolocada; km impossível recusado
-import sys,json;sys.path.insert(0,'/tmp/edt')
+import sys,json;sys.path.insert(0,'/home/claude/viajo-repo/tests/local/edicao')
 from h import *
 R=[];ok=lambda n,c,x='':R.append((n,bool(c),x))
 with sync_playwright() as p:
@@ -31,6 +31,17 @@ with sync_playwright() as p:
     ok('parada estimada movida é recolocada no trajeto',ps.index(rf)==2 and rf.get('geo') and rf['geo']['lat']>-27.8 and 'Campos Novos' not in rf['local'],(names,rf.get('geo')))
     h.pg.wait_for_timeout(3000)
     ok('sem problema depois de mover',not h.coer(),h.coer())
+    # 05/12: lugar de verdade fora da ordem do caminho vai sozinho para a posição certa (caso Restaurante do Gringo)
+    B=json.load(open('/home/claude/viajo-repo/tests/local/v37_gringo.json'))['dados'];B['cur']='p4gq36i3';h.load(B)
+    h.tap('#app .stop[data-act]',2);h.tap('#sheet [data-act=sheetOk]',0,4500)
+    nm=[q['local'][:12] for q in T()]
+    ok('Gringo vai para antes de Lages sozinho',nm[1].startswith('Restaurante') and nm[2].startswith('Perto de Lag'),nm)
+    ok('trechos refeitos e sem problema',not h.coer(),h.coer())
+    # trocar só o "Onde fica" de uma parada estimada refaz os dois trechos
+    h.load();h.tap('#app .stop[data-act]',1);h.pg.fill('#sLocal','Restaurante do Gringo');h.pg.wait_for_timeout(1200)
+    if h.pg.locator('#sheet [data-act=geoPick]').count():h.tap('#sheet [data-act=geoPick]',0,600)
+    h.tap('#sheet [data-act=sheetOk]',0,4500);ps=T()
+    ok('trocar o Onde fica renomeia a estimada e refaz o trecho seguinte',ps[1]['local'].startswith('Restaurante') and not ps[1].get('est') and ps[2]['trecho']['km']!=116 and not ps[2]['trecho'].get('conf'),[(q['local'][:15],q['trecho'].get('km')) for q in ps])
     ok('sem erros de JS',not h.err,h.err)
     h.b.close()
 for n,c,x in R:print(('ok  ' if c else 'FALHOU ')+n+('' if c else '  '+str(x)[:300]))
