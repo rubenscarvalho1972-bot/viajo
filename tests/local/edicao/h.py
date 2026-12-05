@@ -5,7 +5,7 @@ U='file:///home/claude/app/index.html'
 SRC='/mnt/user-data/uploads/fa1cb54a-viajo-backup-2026-12-04-16h26.json'
 def hav(a,b):
     R=6371;la1,lo1,la2,lo2=map(math.radians,[a[0],a[1],b[0],b[1]]);d=math.sin((la2-la1)/2)**2+math.cos(la1)*math.cos(la2)*math.sin((lo2-lo1)/2)**2;return 2*R*math.asin(math.sqrt(d))
-PL={'florianópolis':(-27.5973,-48.5496,'Florianópolis, SC'),'lages':(-27.8166,-50.3259,'Lages, SC'),'campos novos':(-27.4019,-51.2253,'Campos Novos, SC'),'joaçaba':(-27.1772,-51.5047,'Joaçaba, SC'),'são josé':(-27.6136,-48.6366,'São José, SC'),'bom retiro':(-27.7976,-49.4891,'Bom Retiro, SC')}
+PL={'florianópolis':(-27.5973,-48.5496,'Florianópolis, SC'),'lages':(-27.8166,-50.3259,'Lages, SC'),'campos novos':(-27.4019,-51.2253,'Campos Novos, SC'),'joaçaba':(-27.1772,-51.5047,'Joaçaba, SC'),'são josé':(-27.6136,-48.6366,'São José, SC'),'bom retiro':(-27.7976,-49.4891,'Bom Retiro, SC'),'gringo':(-27.383,-51.10,'Restaurante do Gringo, Campos Novos')}
 def route(r):
     u=r.request.url
     if 'routing.openstreetmap' in u:
