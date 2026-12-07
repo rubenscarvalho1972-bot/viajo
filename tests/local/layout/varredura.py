@@ -24,7 +24,7 @@ CHECK_JS="""()=>{const W=document.documentElement.clientWidth,out=[];
   if(r.right>W+1&&s.position!=='fixed')out.push(['sai da tela',nm(e),tx,Math.round(r.right-W)]);
   const clip=(s.overflowX!=='visible'||s.textOverflow==='ellipsis')&&e.scrollWidth>e.clientWidth+1&&e.tagName!=='INPUT'&&e.tagName!=='TEXTAREA'&&!['auto','scroll'].includes(s.overflowX);
   if(clip&&tx)out.push(['texto cortado',nm(e),tx,e.scrollWidth-e.clientWidth]);
-  if((e.tagName==='BUTTON'||e.dataset.act)&&s.whiteSpace==='nowrap'&&e.scrollWidth>e.clientWidth+1)out.push(['botão estourado',nm(e),tx,e.scrollWidth-e.clientWidth]);
+  if((e.tagName==='BUTTON'||e.dataset.act)&&e.scrollWidth>e.clientWidth+1&&!['auto','scroll'].includes(s.overflowX))out.push(['botão estourado',nm(e),tx,e.scrollWidth-e.clientWidth]);
   if((e.tagName==='BUTTON'||e.tagName==='A'||e.dataset.act)&&(r.height<40||r.width<40)&&!e.closest('.ckrow')&&tx!=='' )out.push(['toque pequeno',nm(e),tx,Math.round(r.width)+'x'+Math.round(r.height)]);
  }
  return out}"""

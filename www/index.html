@@ -212,6 +212,9 @@ th{padding:4px 0 4px 8px}
 .row.xs[data-act]{display:flex}
 .row.xs[data-act]{min-height:44px!important}
 button.sm[data-act=pendAll]{min-height:44px!important;height:auto!important}
+/* grade de opções: largura mínima em em, para a letra grande do Android cair para 2 colunas em vez de estourar o botão */
+.chips:not(:has(> button:only-child)){font-size:14px;grid-template-columns:repeat(auto-fill,minmax(7.4em,1fr))!important}
+.chips:not(:has(> button:only-child)) button{white-space:normal;line-height:1.15;padding:4px 5px}
 a[data-act=legOne]{min-width:44px;justify-content:center}
 summary .xs.mu[style*=ellipsis]{white-space:normal!important}
 </style>
