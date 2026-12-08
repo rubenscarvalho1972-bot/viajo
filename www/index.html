@@ -351,7 +351,10 @@ async function revGeo(pt){const k=pt.lat.toFixed(3)+','+pt.lon.toFixed(3);if(k i
 function openFech(t,di){const c=calc(t),d=allDays(t)[di],closed=(t.fech||{})[d.id],fim=t.status==='concluida';
   const endS=dayEnd(d),semCh=!closed&&!fim&&endS&&!c.ch[endS.id];openSheet((closed?'Fechamento':'Encerrar')+' · Dia '+(di+1),(semCh?`<div class="alert" style="margin:0">${ic('warn',20)}<div class="sm">Chegada em ${esc(short(endS.local))} não registrada. Ao encerrar, ela é registrada com os dados abaixo.</div></div><div class="sec" style="gap:10px">${fld('fTs','Hora da chegada',(d.data||nowL().slice(0,10))+'T'+(endS.hora||nowL().slice(11,16)),'datetime-local')}${fld('fHod','Hodômetro (se souber)','','text','inputmode="numeric"')}</div>`:'')+dayReport(t,c,di)+`<label class="lbl" for="rRel">Relato do dia</label><textarea class="inp" id="rRel" style="height:120px;font-size:16px" placeholder="Como foi o dia? Estrada, lugares, imprevistos.">${esc((t.relatos||{})[d.id]||'')}</textarea>`+(closed?`<div class="xs mu">Encerrado em ${fdt(closed)}.</div><button class="btn o s" style="width:100%" data-act="reopenDay" data-i="${di}">Reabrir o dia</button>`:fim?'':`<div class="xs mu">${di<allDays(t).length-1?`Depois de encerrar, os próximos gastos contam para o dia ${di+2}.`:'É o último dia do plano. Se a viagem continuar, use "Acrescentar dia extra" no Diário.'}</div>`),()=>{t.relatos=t.relatos||{};const v=val('rRel').trim();if(v)t.relatos[d.id]=v;else delete t.relatos[d.id];if(semCh){const o={id:uid(),tipo:'chegada',pid:endS.id,ts:val('fTs')||nowL(),hod:pn(val('fHod'))||0,semReg:true};if(o.hod>0){const bad=hodCheck(t,o);if(bad){toast(bad);return false}}t.regs.push(o)}if(!closed&&!fim){t.fech=t.fech||{};t.fech[d.id]=nowL();ui.after=()=>setTimeout(()=>askBackup('Dia '+(di+1)+' encerrado. Salve o backup do dia (um toque).'),300)}return true},{ok:closed||fim?'Salvar relato':'Encerrar o dia '+(di+1),nofocus:true})}
 function originGeoSet(t,stop,geo){stop.geo=geo;const d0=t.dias[0];if(d0&&d0.paradas[0]===stop){const k=t.origem||(S.casa?'casa':'outro');if(k==='casa')S.casaGeo=geo;else if(k==='outro')t.origemGeo=geo;return}t.dias.forEach((d,i)=>{if(i>0&&d.paradas[0]===stop&&stop.auto!==false){const pd=t.dias[i-1].paradas;const l=pd[pd.length-1];if(l&&l!==pd[0])l.geo=geo}})}
-async function ensureGeo(t,stop){if(stop.geo)return stop.geo;if(!stop.addr&&(stop.est||stop.sug||/^local a definir$/i.test(String(stop.local||'').trim())))throw new Error('"'+(stop.local||'parada')+'" ainda não tem lugar. Toque na parada e informe o lugar, ou digite os km à mão');const txt=addrOf(stop);if(!txt)throw new Error('Defina o local de '+(stop.tipo==='saida'?'partida':'"'+(stop.local||'parada')+'"')+' primeiro.');const r=await geoSearch(txt);if(!r.length)throw new Error('Não achei "'+txt+'" no mapa. Edite o local e escolha uma das sugestões.');originGeoSet(t,stop,r[0]);return r[0]}
+async function ensureGeo(t,stop){if(stop.geo)return stop.geo;if(!stop.addr&&(stop.est||stop.sug||/^local a definir$/i.test(String(stop.local||'').trim())))throw new Error('"'+(stop.local||'parada')+'" ainda não tem lugar. Toque na parada e informe o lugar, ou digite os km à mão');const txt=addrOf(stop);if(!txt)throw new Error('Defina o local de '+(stop.tipo==='saida'?'partida':'"'+(stop.local||'parada')+'"')+' primeiro.');let r=await geoSearch(txt);
+  /* endereço de rua que o mapa não conhece: tenta a cidade (o nome da parada) para não travar o dia */
+  const lc=String(stop.local||'').trim();if(!r.length&&stop.addr&&lc&&lc!==txt&&!/^local a definir$|^perto de /i.test(lc))r=await geoSearch(lc);
+  if(!r.length){const er=new Error('Não achei "'+txt+'" no mapa. Toque em "'+short(stop.local||txt)+'" e escolha uma das sugestões.');er.lugar=1;throw er}originGeoSet(t,stop,r[0]);return r[0]}
 let geoT=null;
 /* "Onde fica": mostra onde o lugar caiu no mapa e trava lugar fora do caminho do dia */
 const gpt=g=>[+g.lat,+g.lon];
@@ -653,13 +656,14 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
 function dayIssues(t,di){const d=t.dias[di],ps=d.paradas,out=[],H=(a,b)=>hav([+a.lat,+a.lon],[+b.lat,+b.lon]);
   ps.forEach((p,i)=>{if(!i)return;const pr=ps[i-1],tr=p.trecho||{},km=+tr.km||0,mn=+tr.min||0,nm=short(p.local||stopTitle(p));
     if(tr.bad)out.push('o mapa não achou caminho até '+nm);
-    if(tr.conf&&autoFail[p.id]&&!isOff(tr))out.push('o trecho até '+nm+' ainda não foi calculado pelo mapa (sem internet?)');
+    if(tr.conf&&autoFail[p.id]&&!isOff(tr))out.push(autoWhy[p.id]?autoWhy[p.id].replace(/\.$/,''):'o trecho até '+nm+' ainda não foi calculado pelo mapa (sem internet?)');
     if(km>0&&mn>0&&km/(mn/60)>130)out.push('velocidade impossível até '+nm);
     if(p.geo&&(+p.geo.lat>6||+p.geo.lat<-34.5||+p.geo.lon>-28||+p.geo.lon<-74.5))out.push(nm+' está fora do Brasil');
     if(pr.geo&&p.geo&&km>0&&!tr.conf){const lr=H(pr.geo,p.geo);if(lr>5&&km<lr*0.85)out.push('o trecho até '+nm+' é menor que a distância real')}
     const nx=ps[i+1];if(nx&&pr.geo&&p.geo&&nx.geo&&(isEst(p)||['refeicao','abastecimento','descanso'].includes(p.tipo))&&H(pr.geo,nx.geo)>10){const dt=H(pr.geo,p.geo)+H(p.geo,nx.geo)-H(pr.geo,nx.geo);if(dt>Math.max(60,H(pr.geo,nx.geo)*0.5))out.push(nm+' fica fora do caminho')}});
-  return out}
+  out.sort((a,b)=>(/^Não achei/.test(b)?1:0)-(/^Não achei/.test(a)?1:0));return out}
 /* recálculo automático: trecho cujas pontas mudaram (conf) é refeito pelo mapa, sem botão. Off-road/trilha ficam para o usuário. */
+const autoWhy={};
 let autoBusy=false;
 const waitAuto=()=>new Promise(r=>{const f=()=>autoBusy?setTimeout(f,150):r();f()});
 const autoFail={};
@@ -667,10 +671,10 @@ async function autoLegs(t){if(autoBusy||!t||t.lock||t.status!=='plano')return;if
   const todo=[];t.dias.forEach((d,di)=>d.paradas.forEach((p,i)=>{const tr=p.trecho;if(i>0&&tr&&tr.conf&&!isOff(tr)&&!(autoFail[p.id]>Date.now()-60000))todo.push({d,di,p,prev:d.paradas[i-1]})}));
   if(!todo.length)return;autoBusy=true;calcOn(1);let n=0,bad=0;
   try{for(const x of todo){if(!x.d.paradas.includes(x.p)||x.d.paradas[x.d.paradas.indexOf(x.p)-1]!==x.prev||!x.p.trecho?.conf)continue;const tr0=x.p.trecho,still=()=>x.d.paradas.includes(x.p)&&x.d.paradas[x.d.paradas.indexOf(x.p)-1]===x.prev&&x.p.trecho===tr0&&tr0.conf;
-      try{const a=await ensureGeo(t,x.prev),b=await ensureGeo(t,x.p);const r=await roadRoute(a,b,x.di,t);const lr=hav([+a.lat,+a.lon],[+b.lat,+b.lon]);
+      try{const b=await ensureGeo(t,x.p),a=await ensureGeo(t,x.prev);const r=await roadRoute(a,b,x.di,t);const lr=hav([+a.lat,+a.lon],[+b.lat,+b.lon]);
         if(!still())continue;if(lr<2&&r.km>=0&&r.km<5){r.km=Math.round(r.km*10)/10;r.min=Math.max(0,Math.round(+r.min||0))}else if(!(r.km>0)||r.km<lr*0.85||r.km>lr*3+80||(r.min>0&&r.km/(r.min/60)<8)){x.p.trecho.bad=true;bad++;autoFail[x.p.id]=Date.now();continue}
         x.p.trecho=Object.assign({},x.p.trecho,{km:r.km,min:r.min,ok:true});delete x.p.trecho.conf;delete x.p.trecho.bad;n++}
-      catch(e){autoFail[x.p.id]=Date.now()}}}
+      catch(e){autoFail[x.p.id]=Date.now();autoWhy[x.p.id]=e.lugar||/ainda não tem lugar/.test(e.message)?e.message:''}}}
   finally{autoBusy=false;calcOn(-1)}
   if(n||bad){save();render();if(n)toast(n===1?'Trecho recalculado pelo mapa':n+' trechos recalculados pelo mapa')}}
 /* calcula sozinho a rota até o destino quando os km estão em branco */
