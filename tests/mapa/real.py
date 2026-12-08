@@ -103,7 +103,7 @@ for d in rep:
     L.append(f"## {d['viagem']} · dia {d['dia']} {'— OK' if not pr else '— VER'}")
     if d.get('refazer'):L.append(f"Refazer o dia: {d['refazer']['segundos']} s · {d['refazer']['aviso']}")
     for x in k.get('tela') or []:L.append('- '+x)
-    if pr:
+    if pr or os.environ.get('LOGALL') or os.path.exists(os.path.join(HERE,'so_viagem.txt')):
         mp=d.get('mapa') or [];mp=[x for x in mp if not x.startswith('rota')]+[x for x in mp if x.startswith('rota')]
         for x in mp[:16]:L.append('    · '+x)
         for x in (d.get('console') or [])[:4]:L.append('    · console '+x)
