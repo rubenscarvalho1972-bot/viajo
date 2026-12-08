@@ -640,6 +640,13 @@ async function redoDay(t,di,why){const d=t.dias[di];if(!d||ui.redoBusy!=null)ret
   for(let k=0;k<25;k++){const x=simulate(t).sug.find(y=>y.di===di);if(!x)break;const np=applySug(t,x);if(np)nps.push({di,p:np});syncOrigins(t)}
   fixDayHours(t,di);save();render();
   if(nps.length){await estimateStops(t,nps,true);nps.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});for(let k=0;k<4;k++){await waitAuto();await autoLegs(t);if(!d.paradas.some(p=>p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad))break}fixDayHours(t,di)}
+  /* segunda volta: com os trechos já pelo mapa os horários mudam (estrada mais lenta ou mais rápida); as sugeridas da primeira volta saem e são sugeridas de novo nos horários certos (almoço não escorrega para depois da janela) */
+  {const legs=async()=>{for(let k=0;k<4;k++){await waitAuto();await autoLegs(t);if(!d.paradas.some(p=>p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)))break}};
+   const e2=d.paradas.filter((p,i)=>i>0&&p!==end&&isEst(p)&&!userTouched(p));
+   if(e2.length&&nps.length){e2.forEach(p=>delStop(t,d,p));await legs();const n2=[];
+     for(let k=0;k<25;k++){const x=simulate(t).sug.find(y=>y.di===di);if(!x)break;const np=applySug(t,x);if(np)n2.push({di,p:np});syncOrigins(t)}
+     fixDayHours(t,di);save();render();
+     if(n2.length){await estimateStops(t,n2,true);n2.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});await legs();fixDayHours(t,di)}}}
   _sig[d.id]=daySig(d);save();render();
   const bad=d.paradas.some(p=>p.trecho?.bad),sem=d.paradas.filter((p,i)=>i>0&&p.trecho?.conf&&!isOff(p.trecho)).length;const eL=short(dayEnd(d)?.geo?.label&&!isCoordName(dayEnd(d).geo.label)?dayEnd(d).geo.label:dayEnd(d)?.local||'');const why0=Object.values(autoWhy).find(x=>/^Não achei/.test(x||''));
   toast(why0&&sem?why0:sem?'Não consegui falar com o mapa: '+sem+(sem>1?' trechos ficaram':' trecho ficou')+' sem conta. Tente de novo com internet.':bad?'Dia refeito. Um trecho ficou em vermelho: confira o lugar.':why==='dest'?'Dia '+(di+1)+' refeito para '+eL+'.':'Dia refeito pelo mapa.')}

@@ -99,6 +99,9 @@ for d in rep:
     sc=k.get('tela') or []
     for a_,b_ in zip(sc,sc[1:]):
         if ' · Descanso · ' in a_ and 'Refeição' in b_ and mins(a_) is not None and mins(b_) is not None and mins(b_)-mins(a_)<=60:pr.append(['descanso até 1 h antes do almoço: '+a_[:20]+' → '+b_[:20]])
+    for x in sc:
+        m_=mins(x)
+        if m_ is not None and ' · Refeição' in x and 12*60+45<m_<15*60:pr.append(['almoço fora da janela: '+x[:40]])
     prob+=bool(pr)
     L.append(f"## {d['viagem']} · dia {d['dia']} {'— OK' if not pr else '— VER'}")
     if d.get('refazer'):L.append(f"Refazer o dia: {d['refazer']['segundos']} s · {d['refazer']['aviso']}")
