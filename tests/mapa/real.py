@@ -48,11 +48,12 @@ with sync_playwright() as p:
         def T():return [t for t in json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))['trips'] if t['id']==trip['id']][0]
         def foto(di):
             d=T()['dias'][di];txt=pg.inner_text('#app')
+            raw=[{k:q.get(k) for k in ('tipo','local','est','sug','custo','custoAuto','nota','lanche','hora','horaAuto','tambem')} for q in d['paradas']]
             ps=[{'hora':q.get('hora'),'tipo':q['tipo'],'local':q.get('local'),'km':(q.get('trecho') or {}).get('km'),'min':(q.get('trecho') or {}).get('min'),'terreno':(q.get('trecho') or {}).get('terreno'),'est':bool(q.get('est')),'vermelho':bool((q.get('trecho') or {}).get('bad')),'geo':[q['geo']['lat'],q['geo']['lon']] if q.get('geo') else None} for q in d['paradas']]
             tela=pg.evaluate("()=>[...document.querySelectorAll('#app .stop')].map(e=>e.innerText.replace(/\\n+/g,' · ').slice(0,90))")
             coer=[q for q in pg.evaluate(JS) if q[0]==trip['nome'] and q[1]==f'dia {di+1}']
             alerta=[l for l in txt.split('\n') if 'Algo não fecha' in l or 'vermelho' in l.lower()]
-            return {'paradas':ps,'tela':tela,'verificador':[q[2:] for q in coer],'alertas_do_app':alerta}
+            return {'raw':raw,'paradas':ps,'tela':tela,'verificador':[q[2:] for q in coer],'alertas_do_app':alerta}
         idle()
         for di in range(len(trip['dias'])):
             dd={'viagem':trip['nome'],'dia':di+1}
@@ -108,6 +109,9 @@ for d in rep:
     for x in k.get('tela') or []:L.append('- '+x)
     if os.path.exists(os.path.join(HERE,'so_viagem.txt')):
         for q in k.get('paradas') or []:L.append(f"    = {q['tipo']} {q['local'][:22]} km {q['km']} min {q['min']} hora {q['hora']} est {q['est']}")
+        for q in k.get('raw') or []:L.append('    ~ '+json.dumps(q,ensure_ascii=False)[:230])
+        if d.get('antes'):
+            for q in d['antes'].get('raw') or []:L.append('    a '+json.dumps(q,ensure_ascii=False)[:200])
     if pr or os.environ.get('LOGALL') or os.path.exists(os.path.join(HERE,'so_viagem.txt')):
         mp=d.get('mapa') or [];mp=[x for x in mp if not x.startswith('rota')]+[x for x in mp if x.startswith('rota')]
         for x in mp[:16]:L.append('    · '+x)
