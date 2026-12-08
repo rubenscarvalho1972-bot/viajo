@@ -77,6 +77,9 @@ with sync_playwright() as p:
     pg.goto('file:///home/claude/app/index.html#roteiro');W();txt=pg.inner_text('#app');ok('Roteiro mostra km e destaca dia longo em amarelo',('km' in txt) and pg.locator('#app .lst .warn:has-text(" km ")').count()>0,txt[:400])
     # plano dia 1: sugestões + estimativa
     pg.goto('file:///home/claude/app/index.html#plano');W()
+    for _ in range(240):
+        if not pg.evaluate('!!document.documentElement.dataset.calc'):break
+        pg.wait_for_timeout(250)
     pg.click('[data-act=day][data-i="0"]');W()
     pg.click('.stop >> nth=0');W();pg.fill('#sHora','07:00');pg.click('[data-act=sheetOk]');W(300)
     for _ in range(120):

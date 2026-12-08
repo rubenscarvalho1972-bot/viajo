@@ -101,7 +101,8 @@ for d in rep:
     if d.get('refazer'):L.append(f"Refazer o dia: {d['refazer']['segundos']} s · {d['refazer']['aviso']}")
     for x in k.get('tela') or []:L.append('- '+x)
     if pr:
-        for x in (d.get('mapa') or [])[:12]:L.append('    · '+x)
+        mp=d.get('mapa') or [];mp=[x for x in mp if not x.startswith('rota')]+[x for x in mp if x.startswith('rota')]
+        for x in mp[:16]:L.append('    · '+x)
         for x in (d.get('console') or [])[:4]:L.append('    · console '+x)
     for x in pr:L.append('  - **'+' · '.join(map(str,x))+'**')
     L.append('')
