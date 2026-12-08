@@ -8,7 +8,7 @@ APP=os.path.abspath(sys.argv[1]);SRC=sys.argv[2];OUT=sys.argv[3];os.makedirs(OUT
 HERE=os.path.dirname(os.path.abspath(__file__))
 JS=open(os.path.join(HERE,'..','emulador','coerencia.js')).read();JS=JS[JS.index('() =>'):]
 B0=json.load(open(SRC))['dados']
-ONLY=os.environ.get('VIAGEM','')
+ONLY=os.environ.get('VIAGEM','') or (open(os.path.join(HERE,'so_viagem.txt')).read().strip() if os.path.exists(os.path.join(HERE,'so_viagem.txt')) else '')
 CHROME=os.environ.get('CHROME','')
 rep=[];t0=time.time()
 def hav(a,b):
@@ -30,6 +30,9 @@ with sync_playwright() as p:
                 kind='rota' if 'routing' in r.url else ('reverso' if 'reverse' in r.url else 'busca')
                 calls.append(f"{kind} {r.status} {len(body)}b "+(r.url.split('?')[-1][:80] if kind!='rota' else str(r.url.count(';')+1)+' pontos')+(' '+body[:160].replace(chr(10),' ') if kind=='reverso' else ''))
         pg.on('console',lambda m:cons.append(m.type+': '+m.text[:200]) if m.type in('error','warning') else None)
+        pg.on('request',lambda r:calls.append('pedido '+r.url.split('/')[2]+' '+r.url.split('?')[-1][:90]) if ('photon' in r.url or 'nominatim' in r.url) else None)
+        pg.on('requestfailed',lambda r:calls.append('FALHOU '+r.url[:80]+' '+str(r.failure)) if ('photon' in r.url or 'routing' in r.url or 'nominatim' in r.url) else None)
+        pg.on('requestfinished',lambda r:calls.append('ok '+r.url.split('/')[2]+' '+str(round(r.timing.get('responseEnd',0)))+'ms') if ('photon' in r.url and '/api/' in r.url) or 'nominatim' in r.url else None)
         pg.on('response',onresp)
         pg.on('requestfailed',lambda r:net.__setitem__('falha',net['falha']+1) if ('osrm' in r.url or 'routing' in r.url or 'photon' in r.url) else None)
         B=json.loads(json.dumps(B0));B['cur']=trip['id']
@@ -100,8 +103,9 @@ for d in rep:
     L.append(f"## {d['viagem']} · dia {d['dia']} {'— OK' if not pr else '— VER'}")
     if d.get('refazer'):L.append(f"Refazer o dia: {d['refazer']['segundos']} s · {d['refazer']['aviso']}")
     for x in k.get('tela') or []:L.append('- '+x)
-    if pr:
-        for x in (d.get('mapa') or [])[:12]:L.append('    · '+x)
+    if pr or os.environ.get('LOGALL') or os.path.exists(os.path.join(HERE,'so_viagem.txt')):
+        mp=d.get('mapa') or [];mp=[x for x in mp if not x.startswith('rota')]+[x for x in mp if x.startswith('rota')]
+        for x in mp[:16]:L.append('    · '+x)
         for x in (d.get('console') or [])[:4]:L.append('    · console '+x)
     for x in pr:L.append('  - **'+' · '.join(map(str,x))+'**')
     L.append('')
