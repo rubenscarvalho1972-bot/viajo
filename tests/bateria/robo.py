@@ -264,10 +264,35 @@ def a_descanso(P,rnd,di):
     perfil(P);P.pg.fill('#pDes','2:00');P.pg.locator('#app [data-act=savePerfil]').click();P.pg.wait_for_timeout(600);return 'Perfil: descanso a cada 2:00'
 def a_consumo(P,rnd,di):
     perfil(P);P.pg.fill('#kml_estrada','7');P.pg.locator('#app [data-act=savePerfil]').click();P.pg.wait_for_timeout(600);return 'Perfil: consumo na estrada 7 km/l'
+def a_inserir_dia(P,rnd,di):
+    t=P.T()
+    if t['dias'][di]['paradas'][-1]['tipo']!='hospedagem':raise Skip('dia sem pernoite')
+    P.plano(di);P.pg.locator(f'#app [data-act=dest][data-i="{di}"]').first.click();P.pg.wait_for_timeout(500)
+    b=P.pg.locator('#sheet [data-act=dayIns]')
+    if not b.count():P.close();raise Skip('sem botão Dia livre depois')
+    b.click();P.pg.wait_for_timeout(400);P.ok(700);return f'+ dia livre depois do dia {di+1}'
+def a_tirar_dia(P,rnd,di):
+    t=P.T()
+    if len(t['dias'])<3:raise Skip('poucos dias')
+    k=rnd.randrange(1,len(t['dias'])-1);P.plano(k);P.pg.locator(f'#app [data-act=dest][data-i="{k}"]').first.click();P.pg.wait_for_timeout(500)
+    b=P.pg.locator('#sheet [data-act=dayDel]')
+    if not b.count():P.close();raise Skip('sem botão Tirar este dia')
+    b.click();P.pg.wait_for_timeout(400);P.ok(700);return f'tirar o dia {k+1} ({t["dias"][k]["paradas"][0]["local"][:20]} → {t["dias"][k]["paradas"][-1]["local"][:20]})'
+def a_destino_livres(P,rnd,di):
+    t=P.T();c=[i for i,d in enumerate(t['dias'][:-1]) if d.get('tipo')!='destino' and d['paradas'][-1]['tipo']=='hospedagem' and t['dias'][i+1].get('tipo')=='destino']
+    if not c:raise Skip('sem dia seguido de dias livres')
+    i=rnd.choice(c);ll=end_city(t['dias'][i])
+    if not ll:raise Skip('destino sem lugar')
+    nm=city_near(rnd,ll,30,120,avoid=[t['dias'][i]['paradas'][-1]['local'].split(' (')[0]]);op=rnd.choice(['leva','so'])
+    P.plano(i);P.pg.locator(f'#app [data-act=dest][data-i="{i}"]').first.click();P.pg.wait_for_timeout(500)
+    if not P.pick_place('#sLocal',nm):raise Skip(f'mapa não achou {nm}')
+    P.ok(600)
+    if not P.pg.locator('#dCascBox').count():return f'destino do dia {i+1} → {nm} · SEM PERGUNTA dos dias livres'
+    P.pg.locator(f'#dCascBox button[data-v={op}]').click();P.ok(800);return f'destino do dia {i+1} → {nm}, dias livres: {"levar" if op=="leva" else "dormir e voltar"}'
 ACTS=[('saida_cedo',a_saida_cedo),('saida_tarde',a_saida_tarde),('refazer',a_refazer),('destino_perto',a_destino_perto),('destino_longe',a_destino_longe),
       ('apagar',a_apagar),('mover',a_mover),('nova_hora',a_nova_hora),('nova_lugar',a_nova_lugar),('hora_parada',a_hora_parada),('trecho_km',a_trecho_km),
       ('terreno',a_terreno),('aceitar',a_aceitar),('ignorar',a_ignorar),('inicio',a_inicio),('mais_dia',a_mais_dia),('menos_dia',a_menos_dia),
-      ('dia_livre',a_dia_livre),('hosp',a_hosp),('almoco',a_almoco),('descanso',a_descanso),('consumo',a_consumo)]
+      ('dia_livre',a_dia_livre),('hosp',a_hosp),('almoco',a_almoco),('descanso',a_descanso),('consumo',a_consumo),('inserir_dia',a_inserir_dia),('tirar_dia',a_tirar_dia),('destino_livres',a_destino_livres)]
 if ACOES:ACTS=[a for a in ACTS if a[0] in ACOES]
 # ---------- execução ----------
 def settle(P,desc):

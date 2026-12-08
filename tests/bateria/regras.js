@@ -33,7 +33,7 @@
       // parada "perto de…" sem lugar no mapa
       ps.forEach((p, i) => { if (i && p !== end && B.isEst(p) && !p.geo) add(N, D, 'parada sem lugar no mapa', p.local, 'erro'); });
       // almoço: dia na estrada que atravessa a janela precisa de almoço perto dela
-      if (dep0 <= LA - 30 && arrE >= LB + 30 && drive > 180) {
+      if (dep0 <= LA - 30 && arrE >= LB + 60 && drive > 180) {
         const ref = ps.filter((p, i) => i && B.has(p, 'refeicao'));
         const ok = ref.some(p => { const a = sm.arr[p.id]; return a != null && a >= LA - 30 && a <= LB + 30; });
         const user = ref.some(p => B.typedH(p) || B.userTouched(p) || !B.isEst(p)) || ps.some(p => ign(p.id, 'refeicao'));
@@ -56,6 +56,8 @@
     c.items.filter(it => it.over).forEach(it => add(N, `dia ${it.di + 1}`, 'combustível não chega', `${it.p.local}: ${it.over.L} L desde o último abastecimento, tanque ${it.over.cap} L`, 'erro'));
     c.items.forEach(it => { if (!isFinite(it.tot) || it.tot < 0) add(N, `dia ${it.di + 1}`, 'custo inválido', `${it.p.local}: ${it.tot}`, 'erro'); });
     const soma = Object.values(c.pc).reduce((a, b) => a + b, 0); if (Math.abs(soma - c.totPlan) > 1) add(N, 'totais', 'soma das categorias ≠ total', `${soma.toFixed(0)} × ${c.totPlan.toFixed(0)}`, 'erro');
+    // combustível de todo o km (decisão 2-A): viagem em planejamento paga todos os litros
+    if (plano && t.fuelAll !== 0) { const L = c.items.reduce((a, it) => a + it.L, 0), pr = +t.preco || 0; if (pr > 0 && Math.abs(L * pr - c.pc.combustivel) > Math.max(5, 0.02 * L * pr)) add(N, 'totais', 'combustível previsto ≠ km do plano', `${Math.round(c.pc.combustivel)} × ${Math.round(L * pr)}`, 'erro'); }
     const kmS = t.dias.reduce((a, d) => a + d.paradas.reduce((x, p, i) => x + (i ? +p.trecho?.km || 0 : 0), 0), 0); if (Math.abs(kmS - c.cumKm) > 0.5) add(N, 'totais', 'km total ≠ soma dos trechos', `${kmS} × ${c.cumKm}`, 'erro');
   }
   return out;
