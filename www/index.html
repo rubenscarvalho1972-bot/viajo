@@ -1337,7 +1337,11 @@ function sample(){const t=newTrip({nome:'Rumo ao Sul (exemplo)',inicio:'2027-01-
 let asT;function autoSave(){clearTimeout(asT);asT=setTimeout(()=>{const r=route(),t=T();if(r==='config'&&t){readCfg(t);syncOrigins(t);save()}else if(r==='carro'){readCar();save()}else if(r==='perfil'){readPerfil();save()}},250)}
 function readCar(){if(!document.getElementById('kMod'))return;S.car.modelo=val('kMod').trim();S.car.comb=chipVal('kComb')||S.car.comb;S.car.tanque=pn(val('kTanque'))||S.car.tanque;TERR.forEach(([k])=>S.car.kml[k]=pn(val('kml_'+k))||S.car.kml[k])}
 document.addEventListener('change',e=>{if(e.target.closest('#app'))autoSave()});
-function syncEndDate(e){const m={nIni:'nFim',cIni:'cFim'}[e.target.id];if(!m)return;const st=e.target.value,end=document.getElementById(m);if(!end||!st)return;end.min=st;if(!end.value||end.value<st)end.value=st}
+/* mudar o Início leva o Fim junto, mantendo o número de dias (mudar a duração é pelo Fim) */
+function syncEndDate(e){const m={nIni:'nFim',cIni:'cFim'}[e.target.id];if(!m)return;const st=e.target.value,end=document.getElementById(m);if(!end||!st)return;
+  const pv=e.target.dataset.prev||e.target.defaultValue,D=x=>new Date(x+'T12:00');
+  if(pv&&end.value&&end.value>=pv){const ne=D(end.value);ne.setDate(ne.getDate()+Math.round((D(st)-D(pv))/864e5));end.value=ne.toISOString().slice(0,10)}
+  e.target.dataset.prev=st;end.min=st;if(!end.value||end.value<st)end.value=st}
 document.addEventListener('change',syncEndDate);
 document.addEventListener('input',e=>{const ckg=e.target.dataset?.ckg,cki=e.target.dataset?.cki;if((ckg||cki)&&(T()||route()==='minhack')){const ck=ckX(T());ck.grupos.forEach(g=>{if(g.id===ckg)g.nome=e.target.value;g.itens.forEach(i=>{if(i.id===cki)i.t=e.target.value})});save();return}syncEndDate(e);geoListen(e);if(e.target.closest('#app'))autoSave();if(e.target.id==='cMar'){const v=$('#marV');if(v)v.textContent=e.target.value+'%'}if(e.target.closest('#sheet')&&ui.sheetSync)ui.sheetSync();if(e.target.id&&e.target.id.startsWith('kml_')||e.target.id==='kTanque'){TERR.forEach(([k])=>{const a=$('#aut_'+k);if(a)a.textContent='autonomia '+nf(pn(val('kTanque'))*pn(val('kml_'+k)))+' km'})}});
 function readCfg(t){const has_=id=>!!document.getElementById(id);const oc=chipVal('cOri');if(oc&&!t.lock){t.origem=oc;if(has_('cCasa')){const v=val('cCasa').trim();if(v!==S.casa)delete S.casaGeo;S.casa=v}const ot=val('cOriTxt').trim();if(ot!==(t.origemTxt||''))delete t.origemGeo;t.origemTxt=ot}
