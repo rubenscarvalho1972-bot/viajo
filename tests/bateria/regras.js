@@ -40,7 +40,7 @@
         if (!ok && !user) add(N, D, 'almoço fora da janela', ref.length ? ref.map(p => `${p.local} ${hh(sm.arr[p.id])}`).join(', ') + ` (janela ${cr.almIni}–${cr.almFim})` + PS : 'sem parada de almoço' + PS, 'plano');
       }
       // dois almoços no mesmo dia
-      { const L = ps.filter((p, i) => i && B.has(p, 'refeicao')).map(p => [p, sm.arr[p.id]]).filter(([p, a]) => a != null && a >= LA - 90 && a <= 16 * 60); if (L.length > 1) add(N, D, 'dois almoços', L.map(([p, a]) => `${p.local} ${hh(a)}`).join(', '), 'plano'); }
+      { const L = ps.filter((p, i) => i && B.has(p, 'refeicao')).map(p => [p, sm.arr[p.id]]).filter(([p, a]) => a != null && a >= LA - 90 && a <= 16 * 60); if (L.length > 1 && L.some(([p]) => B.isEst(p) && !B.userTouched(p))) add(N, D, 'dois almoços', L.map(([p, a]) => `${p.local} ${hh(a)}`).join(', '), 'plano'); }
       // descanso: nenhum trecho dirigindo bem mais que o combinado sem pausa
       ps.forEach((p, i) => { if (!i) return; const m = B.legMin(p.trecho), te = (p.trecho || {}).terreno || 'estrada'; if (m > REST + 45 && !ign(p.id, 'descanso') && !ign(p.id, 'abastecimento')) add(N, D, 'muito tempo sem pausa', `${ps[i - 1].local} → ${p.local}: ${Math.round(m)} min (${te}; descanso a cada ${REST} min)` + PS, 'plano'); });
       // paradas coladas: duas sugeridas quase juntas
