@@ -23,7 +23,7 @@ def route(r):
                 # BR-282: entre o oeste e o litoral a estrada passa por Lages
                 if min(c[1],n[1])<-50.9 and max(c[1],n[1])>-49.6 and -28.2<c[0]<-26.9 and -28.2<n[0]<-26.9:ex.append((-27.8166,-50.3259))
         cs=ex
-        km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3;mn=km/70*60
+        km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3;mn=(sum(hav(cs[i],cs[i+1])*1.3/(55 if (cs[i][0]+cs[i+1][0])/2<-25.5 else 85) for i in range(len(cs)-1))*60 if __import__('os').environ.get('MOCK_VAR') else km/float(__import__('os').environ.get('MOCK_KMH','70'))*60)
         return r.fulfill(status=200,content_type='application/json',body=json.dumps({'code':'Ok','routes':[{'distance':km*1000,'duration':mn*60,'geometry':{'coordinates':[[c[1],c[0]] for c in cs]},'legs':[{'distance':km*1000,'duration':mn*60}]}]}))
     if 'photon' in u:
         q=re.search(r'[?&]q=([^&]*)',u);q=(q and __import__('urllib.parse').parse.unquote_plus(q.group(1)).lower()) or ''
