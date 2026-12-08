@@ -283,7 +283,8 @@ def settle(P,desc):
     P.pg.wait_for_timeout(300);return desc
 def run_action(P,rnd,name,fn,di):
     t0=time.time()
-    try:desc=fn(P,rnd,di);desc=settle(P,desc);ok=True
+    nb=len(P.busca)
+    try:desc=fn(P,rnd,di);desc+=''.join(f' · busca {b}' for b in P.busca[nb:]);desc=settle(P,desc);ok=True
     except Skip as e:return {'acao':name,'dia':di+1,'pulou':str(e),'busca':P.busca[-1:] if 'achou' in str(e) else []}
     except Exception as e:
         desc=f'FALHA AO TOCAR: {str(e).splitlines()[0][:140]}';ok=False
