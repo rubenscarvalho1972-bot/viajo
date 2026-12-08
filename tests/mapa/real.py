@@ -30,8 +30,9 @@ with sync_playwright() as p:
                 kind='rota' if 'routing' in r.url else ('reverso' if 'reverse' in r.url else 'busca')
                 calls.append(f"{kind} {r.status} {len(body)}b "+(r.url.split('?')[-1][:80] if kind!='rota' else str(r.url.count(';')+1)+' pontos')+(' '+body[:160].replace(chr(10),' ') if kind=='reverso' else ''))
         pg.on('console',lambda m:cons.append(m.type+': '+m.text[:200]) if m.type in('error','warning') else None)
-        pg.on('request',lambda r:calls.append('pedido '+r.url.split('/')[2]+' '+r.url.split('?')[-1][:90]) if 'photon' in r.url else None)
-        pg.on('requestfailed',lambda r:calls.append('FALHOU '+r.url[:80]+' '+str(r.failure)) if ('photon' in r.url or 'routing' in r.url) else None)
+        pg.on('request',lambda r:calls.append('pedido '+r.url.split('/')[2]+' '+r.url.split('?')[-1][:90]) if ('photon' in r.url or 'nominatim' in r.url) else None)
+        pg.on('requestfailed',lambda r:calls.append('FALHOU '+r.url[:80]+' '+str(r.failure)) if ('photon' in r.url or 'routing' in r.url or 'nominatim' in r.url) else None)
+        pg.on('requestfinished',lambda r:calls.append('ok '+r.url.split('/')[2]+' '+str(round(r.timing.get('responseEnd',0)))+'ms') if ('photon' in r.url and '/api/' in r.url) or 'nominatim' in r.url else None)
         pg.on('response',onresp)
         pg.on('requestfailed',lambda r:net.__setitem__('falha',net['falha']+1) if ('osrm' in r.url or 'routing' in r.url or 'photon' in r.url) else None)
         B=json.loads(json.dumps(B0));B['cur']=trip['id']
