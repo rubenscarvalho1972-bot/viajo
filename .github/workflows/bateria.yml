@@ -1,0 +1,64 @@
+name: Bateria com mapa real
+
+# Robô que faz as mudanças do dia a dia do planejamento (tests/bateria/robo.py) com o mapa de verdade
+# e confere as regras (tests/bateria/regras.js) depois de cada uma. Não gera APK.
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'varredura ou aleatorio'
+        required: false
+        default: 'varredura'
+      seed:
+        description: 'semente'
+        required: false
+        default: '1'
+  push:
+    branches: [teste]
+    paths:
+      - 'www/index.html'
+      - 'tests/bateria/**'
+      - '.github/workflows/bateria.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bateria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        viagem: ['Formatura', 'Férias', 'Pantanal']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar navegador de teste
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Rodar a bateria
+        env:
+          MAPA: real
+          VIAGEM: ${{ matrix.viagem }}
+        run: python tests/bateria/robo.py www/index.html tests/mapa/viagens.json relatorio "${{ github.event.inputs.modo || 'varredura' }}" "${{ github.event.inputs.seed || '1' }}" 12
+      - name: Relatório como avisos
+        if: always()
+        run: |
+          ls relatorio/*.md >/dev/null 2>&1 || exit 0
+          python3 - <<'PY'
+          import glob
+          t='\n'.join(open(f).read() for f in sorted(glob.glob('relatorio/bateria_*.md')))
+          parts=[t[i:i+3900] for i in range(0,len(t),3900)][:10]
+          for k,x in enumerate(parts):
+              x=x.replace('%','%25').replace('\r','').replace('\n','%0A')
+              print(f'::notice title=Bateria {k+1}/{len(parts)}::{x}')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bateria-${{ matrix.viagem }}
+          path: relatorio/*.json
