@@ -647,6 +647,11 @@ async function redoDay(t,di,why){const d=t.dias[di];if(!d||ui.redoBusy!=null)ret
      if(!mv.length)break;const re=[];
      for(const p of mv){delStop(t,d,p);const pl=placeByTime(t,di,clk(req[p.id]));if(pl){splitInsert(d,pl.p,pl.km,pl.min,pl.hadMin,pl.terreno,p);delete p.geo;p.est=true;re.push({di,p})}}
      if(!re.length)break;fixDayHours(t,di);save();render();await estimateStops(t,re,true);re.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});await legs();fixDayHours(t,di)}
+   /* duas sugeridas a menos de 45 min uma da outra (ex.: abastecer 11:15 e almoço 11:45): viram uma parada só, a do almoço */
+   {let mg=false;for(let g=0;g<4;g++){const sm=simulate(t),ps=d.paradas;let hit=null;
+      for(let i=1;i<ps.length-1;i++){const p=ps[i],q=ps[i+1];if(q===end||!isEst(p)||!isEst(q)||userTouched(p)||userTouched(q))continue;if(sm.arr[q.id]-sm.dep[p.id]>45)continue;const kp=has(q,'refeicao')?q:has(p,'refeicao')?p:has(q,'descanso')?q:p;hit=[kp,kp===p?q:p];break}
+      if(!hit)break;const [kp,dr]=hit;kp.tambem=[...new Set([...(kp.tambem||[]),dr.tipo,...(dr.tambem||[])])].filter(x=>x!==kp.tipo);delStop(t,d,dr);mg=true}
+    if(mg){fixDayHours(t,di);save();render();await legs();fixDayHours(t,di)}}
    /* com almoço e descanso adiantados, o fim do dia pode ter ficado sem pausa: completa pelas sugestões */
    {const n2=[];for(let k=0;k<10;k++){const x=simulate(t).sug.find(y=>y.di===di);if(!x)break;const np=applySug(t,x);if(np)n2.push({di,p:np});syncOrigins(t)}
     if(n2.length){fixDayHours(t,di);save();render();await estimateStops(t,n2,true);n2.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});await legs();fixDayHours(t,di)}}}
