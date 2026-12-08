@@ -43,7 +43,7 @@ def mock(r):
 class Pg:
     def __init__(s,b,state,tid):
         s.tid=tid;s.pg=b.new_page(viewport={'width':390,'height':900});s.err=[];s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]))
-        s.net={'falha':0};s.pg.on('requestfailed',lambda r:s.net.__setitem__('falha',s.net['falha']+1) if ('photon' in r.url or 'routing' in r.url or 'nominatim' in r.url) else None)
+        s.busca=[];s.net={'falha':0};s.pg.on('requestfailed',lambda r:s.net.__setitem__('falha',s.net['falha']+1) if ('photon' in r.url or 'routing' in r.url or 'nominatim' in r.url) else None)
         if not REAL:s.pg.route('**/*',mock)
         else:s.pg.route('**/fonts.googleapis.com/**',lambda r:r.abort())
         # relógio antes das viagens (planejamento)
@@ -81,12 +81,25 @@ class Pg:
         l.first.click();s.pg.wait_for_timeout(w)
     def toast(s):return s.pg.inner_text('#toast').strip() if s.pg.locator('#toast').count() else ''
     def pick_place(s,field,name):
-        s.pg.fill(field,'');s.pg.type(field,name,delay=20);s.pg.wait_for_timeout(2500 if REAL else 900)
-        for _ in range(20 if REAL else 6):
-            g=s.pg.locator('#geoList [data-act=geoPick]')
-            if g.count():g.first.click();s.pg.wait_for_timeout(400);return True
-            s.pg.wait_for_timeout(700)
-        return False
+        log=[];t0=time.time()
+        def rq(r):
+            if 'photon' in r.url or 'nominatim' in r.url:log.append(f"{round(time.time()-t0,1)}s pede {r.url.split('/')[2]}")
+        def rs(r):
+            if 'photon' in r.url or 'nominatim' in r.url:log.append(f"{round(time.time()-t0,1)}s {r.status} {r.url.split('/')[2]}")
+        def rf(r):
+            if 'photon' in r.url or 'nominatim' in r.url:log.append(f"{round(time.time()-t0,1)}s FALHOU {r.url.split('/')[2]} {r.failure}")
+        s.pg.on('request',rq);s.pg.on('response',rs);s.pg.on('requestfailed',rf)
+        try:
+            s.pg.fill(field,'');s.pg.type(field,name,delay=20);s.pg.wait_for_timeout(2500 if REAL else 900)
+            for _ in range(50 if REAL else 6):
+                g=s.pg.locator('#geoList [data-act=geoPick]')
+                if g.count():
+                    s.busca.append(f'{name}: achou em {round(time.time()-t0,1)} s');g.first.click();s.pg.wait_for_timeout(400);return True
+                s.pg.wait_for_timeout(700)
+            s.busca.append(f'{name}: NÃO achou em {round(time.time()-t0,1)} s · '+' · '.join(log[-8:]))
+            return False
+        finally:
+            s.pg.remove_listener('request',rq);s.pg.remove_listener('response',rs);s.pg.remove_listener('requestfailed',rf)
 class Skip(Exception):pass
 hh=lambda m:f'{(m//60)%24:02d}:{m%60:02d}'
 def hm(x):
@@ -271,7 +284,7 @@ def settle(P,desc):
 def run_action(P,rnd,name,fn,di):
     t0=time.time()
     try:desc=fn(P,rnd,di);desc=settle(P,desc);ok=True
-    except Skip as e:return {'acao':name,'dia':di+1,'pulou':str(e)}
+    except Skip as e:return {'acao':name,'dia':di+1,'pulou':str(e),'busca':P.busca[-1:] if 'achou' in str(e) else []}
     except Exception as e:
         desc=f'FALHA AO TOCAR: {str(e).splitlines()[0][:140]}';ok=False
         try:P.close();P.idle()
@@ -322,6 +335,8 @@ def md(rep):
     for V in rep['viagens']:
         ps=V['passos'];fe=[x for x in ps if x.get('novos') or x.get('erros_js') or x.get('tocou') is False]
         L.append(f"## {V['nome']} — {len([x for x in ps if 'pulou' not in x])} ações, {len(fe)} com problema, {len([x for x in ps if 'pulou' in x])} puladas")
+        bs=[b for x in ps for b in x.get('busca',[])]
+        if bs:L.append('_Busca de lugar sem resultado: '+' | '.join(bs)+'_')
         if V['base']:L.append(f"_Já estava assim antes: {len(V['base'])}_ — "+'; '.join(f"{x[1]}: {x[2]} ({x[3][:60]})" for x in V['base'][:8]))
         for x in fe:
             L.append(f"- **{x['acao']}** (dia {x['dia']}): {x['desc']}"+(f" · aviso: {x['toast']}" if x.get('toast') else ''))
