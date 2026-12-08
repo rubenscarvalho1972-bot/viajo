@@ -9,7 +9,7 @@ SRC_APP,SRC,OUT=sys.argv[1],sys.argv[2],sys.argv[3];MODO=sys.argv[4] if len(sys.
 SEED=int(sys.argv[5]) if len(sys.argv)>5 else 1;PASSOS=int(sys.argv[6]) if len(sys.argv)>6 else 12
 REAL=os.environ.get('MAPA')=='real';ONLY=os.environ.get('VIAGEM','');ACOES=[x for x in os.environ.get('ACOES','').split(',') if x]
 CHROME=os.environ.get('CHROME','/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else '')
-os.makedirs(OUT,exist_ok=True);APP=os.path.join(OUT,'app_bateria.html')
+OUT=os.path.abspath(OUT);os.makedirs(OUT,exist_ok=True);APP=os.path.join(OUT,'app_bateria.html')
 subprocess.run([sys.executable,os.path.join(HERE,'prep.py'),SRC_APP,APP],check=True)
 RULES=open(os.path.join(HERE,'regras.js')).read();RULES=RULES[RULES.index('() =>'):].rstrip().rstrip(';')
 BLANK='file://'+os.path.abspath(os.path.join(HERE,'..','local','edicao','blank.html'))
@@ -260,9 +260,11 @@ def settle(P,desc):
     P.idle()
     for _ in range(3):
         if not P.sheet():break
-        tt=P.stitle();desc+=f' · janela "{tt[:40]}"'
+        tt=P.stitle();tw=P.toast()
+        if tw and tw in desc:tw=''
+        desc+=f' · janela "{tt[:40]}"'+(f' (aviso: {tw[:90]})' if tw else '')
         if P.pg.locator('#sheet [data-act=sheetOk]').count():P.ok(600)
-        else:P.close()
+        if P.sheet() and P.stitle()==tt:P.close();desc+=' · ficou aberta, fechei'
         P.idle()
     P.pg.wait_for_timeout(300);return desc
 def run_action(P,rnd,name,fn,di):

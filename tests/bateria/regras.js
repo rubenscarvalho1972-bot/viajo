@@ -24,6 +24,7 @@
       // o dia começa onde o anterior terminou
       if (di && s0) { const pe = B.dayEnd(t.dias[di - 1]); if (pe && pe.tipo === 'hospedagem') { const same = (s0.local || '') === (pe.local || '') || (s0.geo && pe.geo && H(s0.geo, pe.geo) < 5); if (!same) add(N, D, 'saída ≠ pernoite da véspera', `sai de "${s0.local}", dormiu em "${pe.local}"`, 'erro'); } }
       if (!plano || !end || B.isDest(d)) return;
+      const pend = sm.sug.filter(x => x.di === di).length, PS = pend ? ` · ${pend} sugest${pend > 1 ? 'ões pendentes' : 'ão pendente'} no dia` : '';
       // linha vermelha do app
       try { B.dayIssues(t, di).forEach(x => add(N, D, 'linha vermelha no dia', x, 'erro')); } catch (e) { add(N, D, 'dayIssues quebrou', String(e), 'erro'); }
       const dep0 = sm.dep[s0.id], arrE = sm.arr[end.id];
@@ -36,10 +37,12 @@
         const ref = ps.filter((p, i) => i && B.has(p, 'refeicao'));
         const ok = ref.some(p => { const a = sm.arr[p.id]; return a != null && a >= LA - 30 && a <= LB + 30; });
         const user = ref.some(p => B.typedH(p)) || ps.some(p => ign(p.id, 'refeicao'));
-        if (!ok && !user) add(N, D, 'almoço fora da janela', ref.length ? ref.map(p => `${p.local} ${hh(sm.arr[p.id])}`).join(', ') + ` (janela ${cr.almIni}–${cr.almFim})` : 'sem parada de almoço', 'plano');
+        if (!ok && !user) add(N, D, 'almoço fora da janela', ref.length ? ref.map(p => `${p.local} ${hh(sm.arr[p.id])}`).join(', ') + ` (janela ${cr.almIni}–${cr.almFim})` + PS : 'sem parada de almoço' + PS, 'plano');
       }
+      // dois almoços no mesmo dia
+      { const L = ps.filter((p, i) => i && B.has(p, 'refeicao')).map(p => [p, sm.arr[p.id]]).filter(([p, a]) => a != null && a >= LA - 90 && a <= 16 * 60); if (L.length > 1) add(N, D, 'dois almoços', L.map(([p, a]) => `${p.local} ${hh(a)}`).join(', '), 'plano'); }
       // descanso: nenhum trecho dirigindo bem mais que o combinado sem pausa
-      ps.forEach((p, i) => { if (!i) return; const m = B.legMin(p.trecho), te = (p.trecho || {}).terreno || 'estrada'; if (m > REST + 45 && !ign(p.id, 'descanso') && !ign(p.id, 'abastecimento')) add(N, D, 'muito tempo sem pausa', `${ps[i - 1].local} → ${p.local}: ${Math.round(m)} min (${te}; descanso a cada ${REST} min)`, 'plano'); });
+      ps.forEach((p, i) => { if (!i) return; const m = B.legMin(p.trecho), te = (p.trecho || {}).terreno || 'estrada'; if (m > REST + 45 && !ign(p.id, 'descanso') && !ign(p.id, 'abastecimento')) add(N, D, 'muito tempo sem pausa', `${ps[i - 1].local} → ${p.local}: ${Math.round(m)} min (${te}; descanso a cada ${REST} min)` + PS, 'plano'); });
       // paradas coladas: duas sugeridas quase juntas
       ps.forEach((p, i) => { const q = ps[i + 1]; if (!i || !q || q === end || !B.isEst(p) || !B.isEst(q)) return; const g = sm.arr[q.id] - sm.dep[p.id]; if (g < 30) add(N, D, 'paradas coladas', `${p.local} sai ${hh(sm.dep[p.id])}, ${q.local} chega ${hh(sm.arr[q.id])}`, 'plano'); });
       // parada sugerida em cima da saída ou do destino
