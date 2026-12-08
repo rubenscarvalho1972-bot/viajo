@@ -689,9 +689,10 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
   if(ch){save();render()}
   /* ajuste automático (Rubens, 08/12): dia cuja saída mudou de lugar, ou com almoço "perto de…" fora da janela, dois almoços ou paradas sugeridas coladas, é refeito sozinho (só as sugeridas; o que é do usuário fica) */
   await autoAdj(t,moved)}
-const _adj={},adjKey=(t,d)=>daySig(d)+'|'+JSON.stringify(crit(t))+'|'+d.paradas.map(p=>p.hora||'').join();
+/* d.adjK: estado do dia na última tentativa de ajuste (fica salvo: não repete a cada vez que abre o app) */
+const adjKey=(t,d)=>daySig(d)+'|'+JSON.stringify(crit(t))+'|'+d.paradas.map(p=>p.hora||'').join();
 async function autoAdj(t,moved){if(!t||t.lock||t.status!=='plano'||ui.redoBusy!=null||replanBusy)return;if(document.getElementById('ov')?.classList.contains('show'))return;/* janela aberta: espera fechar (o render seguinte tenta de novo) */if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
-  for(let di=0;di<t.dias.length;di++){const d=t.dias[di];if(ui.redoBusy!=null||document.getElementById('ov')?.classList.contains('show'))return;const why=moved.has(d)&&d.paradas.some((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p))?'orig':needAdj(t,di);if(!why)continue;const k=adjKey(t,d);if(_adj[d.id]===k)continue;_adj[d.id]=k;await redoDay(t,di,'auto');_adj[d.id]=adjKey(t,d)}}
+  for(let di=0;di<t.dias.length;di++){const d=t.dias[di];if(ui.redoBusy!=null||document.getElementById('ov')?.classList.contains('show'))return;const why=moved.has(d)&&d.paradas.some((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p))?'orig':needAdj(t,di);if(!why)continue;const k=adjKey(t,d);if(d.adjK===k)continue;d.adjK=k;await redoDay(t,di,'auto');d.adjK=adjKey(t,d);save()}}
 /* o dia precisa de ajuste? só olha as paradas sugeridas que ninguém mexeu */
 function needAdj(t,di){const d=t.dias[di],end=dayEnd(d);if(!end||isDest(d)||t.lock||t.status!=='plano')return '';const ps=d.paradas,est=p=>p!==end&&isEst(p)&&!userTouched(p);if(!ps.some((p,i)=>i>0&&est(p)))return '';
   const sm=simulate(t),cr=crit(t),LA=hm(cr.almIni)??690,LB=Math.max(hm(cr.almFim)??750,LA);
