@@ -36,7 +36,7 @@
       if (dep0 <= LA - 30 && arrE >= LB + 30 && drive > 180) {
         const ref = ps.filter((p, i) => i && B.has(p, 'refeicao'));
         const ok = ref.some(p => { const a = sm.arr[p.id]; return a != null && a >= LA - 30 && a <= LB + 30; });
-        const user = ref.some(p => B.typedH(p)) || ps.some(p => ign(p.id, 'refeicao'));
+        const user = ref.some(p => B.typedH(p) || B.userTouched(p) || !B.isEst(p)) || ps.some(p => ign(p.id, 'refeicao'));
         if (!ok && !user) add(N, D, 'almoço fora da janela', ref.length ? ref.map(p => `${p.local} ${hh(sm.arr[p.id])}`).join(', ') + ` (janela ${cr.almIni}–${cr.almFim})` + PS : 'sem parada de almoço' + PS, 'plano');
       }
       // dois almoços no mesmo dia

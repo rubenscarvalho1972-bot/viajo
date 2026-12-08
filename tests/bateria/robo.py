@@ -237,6 +237,7 @@ def a_dia_livre(P,rnd,di):
     b.click();P.pg.wait_for_timeout(200);P.ok(700);return f'dia {di+1} vira dia livre'
 def a_hosp(P,rnd,di):
     P.plano(di);P.pg.locator(f'#app [data-act=dest][data-i="{di}"]').first.click();P.pg.wait_for_timeout(500)
+    if P.T()['dias'][di]['paradas'][-1]['tipo']!='hospedagem':P.close();raise Skip('dia sem pernoite')
     if not P.pg.locator('#sheet .chips[data-name=hTipo]').count():raise Skip('sem pernoite')
     if P.pg.locator('#hospDet').count():P.pg.evaluate("()=>document.getElementById('hospDet').open=true")
     v=rnd.choice(['camping','airbnb']);b=P.pg.locator(f'#sheet .chips[data-name=hTipo] button[data-v={v}]')

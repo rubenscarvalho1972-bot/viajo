@@ -495,7 +495,7 @@ function simulate(t){const CAR=carOf(t),cr=crit(t),cap=+CAR.tanque||50,GAL=t.loc
       if(has(p,'refeicao')&&clock>=LA-60&&clock<=LB+60)lunch=true;else if(!lunch&&clock>=LA&&clock<=LB&&p.tipo!=='hospedagem'&&p.tipo!=='chegada'){pur.push('refeicao');lunch=true}
       if(pur.length){sug.push({kind:'add',di,pid:p.id,local:p.local,hora:clk(r15(clock)),pur});if(IGN.has('add:'+p.id+':'+pur.join('+'))&&pur.includes('abastecimento')&&!has(p,'abastecimento'))fuel=fb}
       let dw=DWELL[p.tipo]??15;if((pur.includes('refeicao')&&!IGN.has('add:'+p.id+':'+pur.join('+')))||(p.tambem||[]).includes('refeicao'))dw=Math.max(dw,60);clock+=dw;dep[p.id]=clock;drive=0})});
-  sug.forEach(x=>{if(!x.pur.includes('refeicao'))return;const d=t.dias[x.di];const i0=d.paradas.findIndex(q=>q.id===x.pid);const later=d.paradas.slice(x.kind==='add'?i0+1:i0).find(q=>has(q,'refeicao')&&arr[q.id]!=null&&arr[q.id]>=LA-60&&arr[q.id]<=LB+60);if(later){x.moveFrom=later.id;x.moveLocal=later.local}});
+  sug.forEach(x=>{if(!x.pur.includes('refeicao'))return;const d=t.dias[x.di];const i0=d.paradas.findIndex(q=>q.id===x.pid);const later=d.paradas.slice(x.kind==='add'?i0+1:i0).find(q=>has(q,'refeicao')&&arr[q.id]!=null&&((arr[q.id]>=LA-60&&arr[q.id]<=LB+60)||(isEst(q)&&!userTouched(q)&&arr[q.id]<=960)));if(later){x.moveFrom=later.id;x.moveLocal=later.local}});
   const ign=new Set(t.sugIgn||[]);for(let k=sug.length-1;k>=0;k--)if(isDest(t.dias[sug[k].di]))sug.splice(k,1);sug.forEach(x=>{x.old=x.kind+':'+x.pid+':'+x.pur.join('+');x.key=x.kind==='new'?x.old+':'+Math.round(x.kmDay/25):x.old});
   return {sug:sug.filter(x=>!ign.has(x.key)&&!(ign.has(x.old)&&sug.filter(y=>y.old===x.old).length===1)),arr,dep,cr,late}}
 /* parada sem hora informada: mostra a hora calculada pelo app */
@@ -625,7 +625,7 @@ function estSpan(t,d,p,r){const ps=d.paradas,i=ps.indexOf(p),end=dayEnd(d),tot=r
 async function estimateStops(t,list,silent){let ok=0,fail='';calcOn(1);try{for(const {di,p} of list){try{const d=t.dias[di];if(!d||!d.paradas.includes(p)||!p.est)continue;const snap=p.local;const r=await dayGeom(t,di);if(!d.paradas.includes(p)||!p.est||p.local!==snap)continue;const i=d.paradas.indexOf(p);const dk=d.paradas.reduce((a,q,k)=>a+(k?+q.trecho?.km||0:0),0);const km=d.paradas.slice(1,i+1).reduce((a,q)=>a+(+q.trecho?.km||0),0);const sp=estSpan(t,d,p,r);const pt=sp?pointAt(r,sp.A+(sp.B-sp.A)*sp.f,null):pointAt(r,km,dk);if(!pt)continue;let lab=null;try{lab=await revGeo(pt)}catch(e){fail=e.message}if(!d.paradas.includes(p)||!p.est||p.local!==snap)continue;p.local=lab?'Perto de '+lab:'Na estrada, km '+Math.round(sp?sp.A+(sp.B-sp.A)*sp.f:km)+' do dia';p.geo={lat:pt.lat,lon:pt.lon,label:p.local};p.kmDia=Math.round(km);p.sug=false;ok++}catch(e){fail=e.message}}}finally{calcOn(-1)}
   save();const r=route();if((r==='plano'||r==='roteiro')&&!$('#ov').classList.contains('show'))render();if(ok&&silent!==2)toast(ok>1?ok+' locais estimados pelo horário':'Local estimado pelo horário');else if(fail&&!silent)toast('Local não estimado: '+fail+'. Toque na parada para informar.')}
 /* parada estimada com algo que o usuário pôs (custo, nota, hora, também) não é descartada */
-const userTouched=p=>(!p.custoAuto&&+p.custo>0)||(p.nota&&!/^Entre /.test(p.nota))||typedH(p)||p.lanche===false;
+const userTouched=p=>(!p.custoAuto&&+p.custo>0)||(p.nota&&!/^Entre /.test(p.nota))||typedH(p)||p.lanche===false||!!p.ordMan;
 /* Refazer o dia pelo mapa: tira as paradas "perto de…", recalcula os trechos de estrada, recoloca as estimadas que têm dado do usuário (pela hora digitada ou pela posição) e completa com as sugestões que não foram ignoradas */
 async function redoDay(t,di,why){const d=t.dias[di];if(!d||ui.redoBusy!=null)return;if(typeof navigator!=='undefined'&&navigator.onLine===false){toast('Sem internet: não dá para refazer o dia agora.');return}
   ui.redoBusy=di;calcOn(1);try{
@@ -640,10 +640,10 @@ async function redoDay(t,di,why){const d=t.dias[di];if(!d||ui.redoBusy!=null)ret
   for(let k=0;k<25;k++){const x=simulate(t).sug.find(y=>y.di===di);if(!x)break;const np=applySug(t,x);if(np)nps.push({di,p:np});syncOrigins(t)}
   fixDayHours(t,di);const tgt={};{const sm0=simulate(t);nps.forEach(({p})=>{if(sm0.arr[p.id]!=null)tgt[p.id]=sm0.arr[p.id]})}save();render();
   if(nps.length){await estimateStops(t,nps,true);nps.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});for(let k=0;k<4;k++){await waitAuto();await autoLegs(t);if(!d.paradas.some(p=>p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad))break}fixDayHours(t,di)}
-  /* segunda volta: a primeira põe as sugeridas pela velocidade média do dia; com os trechos já pelo mapa, um pedaço mais lento empurra o almoço para fora da janela. Almoço e descanso voltam para a hora em que foram pensados; como cada pedaço tem velocidade própria, a posição é corrigida pelo erro da volta anterior (até 4 voltas); abastecimento fica pelo km */
+  /* segunda volta: a primeira põe as sugeridas pela velocidade média do dia; com os trechos já pelo mapa, um pedaço mais lento empurra o almoço para fora da janela. Almoço e descanso voltam para a hora em que foram pensados; como cada pedaço tem velocidade própria, a primeira volta põe na hora pensada e as seguintes corrigem pelo erro da anterior (até 4 voltas); abastecimento fica pelo km */
   {const legs=async()=>{for(let k=0;k<4;k++){await waitAuto();await autoLegs(t);if(!d.paradas.some(p=>p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)))break}};
-   const req={...tgt};for(let pass=0;pass<4;pass++){const sm=simulate(t),mv=[];
-     d.paradas.forEach((p,i)=>{if(!i||p===end||!isEst(p)||userTouched(p)||tgt[p.id]==null)return;const pur=[p.tipo,...(p.tambem||[])];if(!pur.some(x=>x==='refeicao'||x==='descanso'))return;const a=sm.arr[p.id];if(a!=null&&Math.abs(a-tgt[p.id])>15){req[p.id]=Math.max(sm.dep[d.paradas[0].id]+30,req[p.id]-(a-tgt[p.id]));mv.push(p)}});
+   const req={...tgt},pl1={};for(let pass=0;pass<4;pass++){const sm=simulate(t),mv=[];
+     d.paradas.forEach((p,i)=>{if(!i||p===end||!isEst(p)||userTouched(p)||tgt[p.id]==null)return;const pur=[p.tipo,...(p.tambem||[])];if(!pur.some(x=>x==='refeicao'||x==='descanso'))return;const a=sm.arr[p.id];if(a!=null&&Math.abs(a-tgt[p.id])>15){req[p.id]=pl1[p.id]?Math.max(sm.dep[d.paradas[0].id]+30,req[p.id]-(a-tgt[p.id])):tgt[p.id];pl1[p.id]=1;mv.push(p)}});
      if(!mv.length)break;const re=[];
      for(const p of mv){delStop(t,d,p);const pl=placeByTime(t,di,clk(req[p.id]));if(pl){splitInsert(d,pl.p,pl.km,pl.min,pl.hadMin,pl.terreno,p);delete p.geo;p.est=true;re.push({di,p})}}
      if(!re.length)break;fixDayHours(t,di);save();render();await estimateStops(t,re,true);re.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});await legs();fixDayHours(t,di)}
@@ -657,7 +657,7 @@ async function redoDay(t,di,why){const d=t.dias[di];if(!d||ui.redoBusy!=null)ret
     if(n2.length){fixDayHours(t,di);save();render();await estimateStops(t,n2,true);n2.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});await legs();fixDayHours(t,di)}}}
   _sig[d.id]=daySig(d);save();render();
   const bad=d.paradas.some(p=>p.trecho?.bad),sem=d.paradas.filter((p,i)=>i>0&&p.trecho?.conf&&!isOff(p.trecho)).length;const eL=short(dayEnd(d)?.geo?.label&&!isCoordName(dayEnd(d).geo.label)?dayEnd(d).geo.label:dayEnd(d)?.local||'');const why0=Object.values(autoWhy).find(x=>/^Não achei/.test(x||''));
-  toast(why0&&sem?why0:sem?'Não consegui falar com o mapa: '+sem+(sem>1?' trechos ficaram':' trecho ficou')+' sem conta. Tente de novo com internet.':bad?'Dia refeito. Um trecho ficou em vermelho: confira o lugar.':why==='dest'?'Dia '+(di+1)+' refeito para '+eL+'.':'Dia refeito pelo mapa.')}
+  toast(why0&&sem?why0:sem?'Não consegui falar com o mapa: '+sem+(sem>1?' trechos ficaram':' trecho ficou')+' sem conta. Tente de novo com internet.':bad?'Dia refeito. Um trecho ficou em vermelho: confira o lugar.':why==='dest'?'Dia '+(di+1)+' refeito para '+eL+'.':why==='auto'?'Dia '+(di+1)+': paradas sugeridas reposicionadas.':'Dia refeito pelo mapa.')}
   finally{ui.redoBusy=null;calcOn(-1)}}
 /* CAMINHO ÚNICO DO DIA: depois de qualquer mudança, (1) trechos marcados pelo mapa, (2) paradas "perto de…" que saíram do trajeto real do dia são recolocadas,
    (3) trechos em volta delas refeitos; horários e custos saem do simulate/calc no render; (4) a conferência (dayIssues) mostra o que ainda não fecha. */
@@ -668,7 +668,7 @@ const distToRoute=(r,g)=>{let m=Infinity;(r.pts||[]).forEach(q=>{const x=hav(q,[
 async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   
   const todo=t.dias.map((d,di)=>({d,di})).filter(({d})=>_sig[d.id]!==daySig(d)||d.paradas.some((p,i)=>i>0&&p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)));
-  if(!todo.length)return;replanBusy=true;calcOn(1);let ch=false;
+  if(!todo.length){await autoAdj(t,new Set());return}replanBusy=true;calcOn(1);let ch=false;
   /* trecho de estrada com km impossível para a distância entre os pontos (dado velho, lugar trocado): refaz pelo mapa, uma vez por situação */
   todo.forEach(({d})=>d.paradas.forEach((p,i)=>{if(!i)return;const pr=d.paradas[i-1],tr=p.trecho;if(!tr||isOff(tr)||tr.conf||tr.bad||!pr.geo||!p.geo)return;const lr=hav([+pr.geo.lat,+pr.geo.lon],[+p.geo.lat,+p.geo.lon]),km=+tr.km||0;if(!((lr>5&&km<lr*0.85)||km>lr*5+100))return;
     const k=[pr.geo.lat,pr.geo.lon,p.geo.lat,p.geo.lon,km].join();if(_heal[p.id]===k)return;_heal[p.id]=k;tr.conf=true;delete autoFail[p.id];ch=true}));
@@ -676,7 +676,7 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
   const moved=new Set();todo.forEach(({d})=>{const g=d.paradas[0]?.geo,o=_org[d.id];if(g&&o&&hav([+g.lat,+g.lon],o)>5){moved.add(d);d.paradas.forEach((p,i)=>{if(i>0&&p.trecho&&!isOff(p.trecho)){p.trecho.conf=true;delete p.trecho.bad;delete autoFail[p.id]}});ch=true}});
   try{await autoLegs(t);
     for(const {d,di} of todo){const end=dayEnd(d);if(!end||isDest(d))continue;const ests=d.paradas.filter((p,i)=>i>0&&p!==end&&isEst(p));
-      if(ests.length){try{const r=await dayGeom(t,di);let out=moved.has(d)?ests:ests.filter(p=>!p.geo||distToRoute(r,p.geo)>25);
+      if(ests.length){try{const r=await dayGeom(t,di);if(moved.has(d))continue;let out=ests.filter(p=>!p.geo||distToRoute(r,p.geo)>25);
           /* estimada no trajeto mas fora de ordem (antes de uma parada de verdade que fica depois dela no caminho): muda de posição, o lugar fica */
           if(!moved.has(d))ests.filter(p=>!out.includes(p)).forEach(p=>{const sp=estSpan(t,d,p,r),x=routePos(r,p.geo);if(!sp||x==null||(x>=sp.A-5&&x<=sp.B+5))return;if(p.ordMan){out.push(p);return}const ps=d.paradas,end=dayEnd(d),nx0=ps[ps.indexOf(p)+1];ps.splice(ps.indexOf(p),1);
             let j=ps.findIndex((q,k)=>k>0&&(q===end||(!isEst(q)&&q.geo&&routePos(r,q.geo)>x)));if(j<1)j=ps.indexOf(end);ps.splice(j,0,p);[p,nx0,ps[j+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)){q.trecho.conf=true;delete q.trecho.bad;delete autoFail[q.id]}});ch=true});
@@ -684,7 +684,19 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
     if(ch){await waitAuto();await autoLegs(t)}
     t.dias.forEach(d=>{_sig[d.id]=daySig(d);const g=d.paradas[0]?.geo;if(g)_org[d.id]=[+g.lat,+g.lon]})}
   finally{replanBusy=false;calcOn(-1)}
-  if(ch){save();render()}}
+  if(ch){save();render()}
+  /* ajuste automático (Rubens, 08/12): dia cuja saída mudou de lugar, ou com almoço "perto de…" fora da janela, dois almoços ou paradas sugeridas coladas, é refeito sozinho (só as sugeridas; o que é do usuário fica) */
+  await autoAdj(t,moved)}
+const _adj={},adjKey=(t,d)=>daySig(d)+'|'+JSON.stringify(crit(t))+'|'+d.paradas.map(p=>p.hora||'').join();
+async function autoAdj(t,moved){if(!t||t.lock||t.status!=='plano'||ui.redoBusy!=null||replanBusy)return;if(document.getElementById('ov')?.classList.contains('show'))return;/* janela aberta: espera fechar (o render seguinte tenta de novo) */if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+  for(let di=0;di<t.dias.length;di++){const d=t.dias[di];if(ui.redoBusy!=null||document.getElementById('ov')?.classList.contains('show'))return;const why=moved.has(d)&&d.paradas.some((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p))?'orig':needAdj(t,di);if(!why)continue;const k=adjKey(t,d);if(_adj[d.id]===k)continue;_adj[d.id]=k;await redoDay(t,di,'auto');_adj[d.id]=adjKey(t,d)}}
+/* o dia precisa de ajuste? só olha as paradas sugeridas que ninguém mexeu */
+function needAdj(t,di){const d=t.dias[di],end=dayEnd(d);if(!end||isDest(d)||t.lock||t.status!=='plano')return '';const ps=d.paradas,est=p=>p!==end&&isEst(p)&&!userTouched(p);if(!ps.some((p,i)=>i>0&&est(p)))return '';
+  const sm=simulate(t),cr=crit(t),LA=hm(cr.almIni)??690,LB=Math.max(hm(cr.almFim)??750,LA);
+  if(ps.some((p,i)=>i>0&&est(p)&&has(p,'refeicao')&&sm.arr[p.id]!=null&&(sm.arr[p.id]<LA-30||sm.arr[p.id]>LB+30)))return 'almoço';
+  if(ps.filter((p,i)=>i>0&&has(p,'refeicao')&&sm.arr[p.id]!=null&&sm.arr[p.id]>=LA-90&&sm.arr[p.id]<=960).length>1&&ps.some((p,i)=>i>0&&est(p)&&has(p,'refeicao')))return 'almoço';
+  for(let i=1;i<ps.length-1;i++){const p=ps[i],q=ps[i+1];if(q===end||!(est(p)||est(q))||(!isEst(p)&&!isEst(q)))continue;if(sm.arr[q.id]-sm.dep[p.id]<30)return 'coladas'}
+  return ''}
 /* conferência do dia: o que não pode acontecer num plano */
 function dayIssues(t,di){const d=t.dias[di],ps=d.paradas,out=[],H=(a,b)=>hav([+a.lat,+a.lon],[+b.lat,+b.lon]);
   ps.forEach((p,i)=>{if(!i)return;const pr=ps[i-1],tr=p.trecho||{},km=+tr.km||0,mn=+tr.min||0,nm=short(p.local||stopTitle(p));
@@ -1411,8 +1423,8 @@ document.addEventListener('click',e=>{{const g=e.target.closest&&e.target.closes
   case 'gpsAuto':e.preventDefault();S.gpsAuto=!S.gpsAuto;save();render();toast(S.gpsAuto?'GPS automático ligado: chegadas, saídas e gastos marcam a localização sozinhos':'GPS automático desligado: use o botão Marcar minha localização');break;
   case 'day':ui.day=+el.dataset.i;ui.costsOpen=null;render();break;
   case 'goDay':ui.day=+el.dataset.i;ui.costsOpen=null;location.hash='plano';break;
-  case 'destMode':if(t&&!t.lock){const i=+el.dataset.i;ui.day=i;openDest(t,i,el.dataset.m)}break;
-  case 'dest':if(t&&!t.lock){const i=+el.dataset.i;if(route()==='plano')ui.day=i;openDest(t,i)}break;
+  case 'destMode':if(ui.redoBusy!=null){toast('Espere: o dia está sendo refeito.');break}if(t&&!t.lock){const i=+el.dataset.i;ui.day=i;openDest(t,i,el.dataset.m)}break;
+  case 'dest':if(ui.redoBusy!=null){toast('Espere: o dia está sendo refeito.');break}if(t&&!t.lock){const i=+el.dataset.i;if(route()==='plano')ui.day=i;openDest(t,i)}break;
   case 'ceEdit':if(t&&!t.lock){ui.costsOpen=+el.dataset.i;ui.ce=el.dataset.i+'|'+el.dataset.k;render();setTimeout(()=>{const x=$('#ceIn');if(x){x.focus();x.select&&x.select()}},50)}break;
   case 'unlock':if(t&&canUnlock(t)){confirmSheet('O plano volta a ser editável e a viagem volta para "Planejando"'+(t.regs.length?'. O registro de saída será apagado.':'.'),()=>{delete t.lock;t.status='plano';t.regs=[];save();render();toast('Plano destravado')},'Voltar ao planejamento')}break;
   case 'fech':openFech(t,+el.dataset.i);break;
@@ -1429,7 +1441,7 @@ case 'addDay':{confirmSheet('Dia extra depois do último, fora do plano (previst
     {const nx=d.paradas[d.paradas.indexOf(p)+1],a=+p.trecho?.km||0,b=+nx?.trecho?.km||0;if(nx&&a>0&&b>0){if(a<b){nx.trecho.km=Math.round((b-a)*10)/10;if(+nx.trecho.min&&+p.trecho.min)nx.trecho.min=Math.max(1,nx.trecho.min-p.trecho.min);else if(+nx.trecho.min)nx.trecho.min=Math.round(nx.trecho.min*(b-a)/b);toast('O trecho seguinte ficou com '+nf(nx.trecho.km)+' km')}else nx.trecho.conf=true}}
     return true},{sync:stopSync,nofocus:true});break}
   case 'editStop':{if(t.lock)break;if(ui.redoBusy!=null){toast('Espere: o dia está sendo refeito.');break}let d,p,di=-1;t.dias.forEach((x,k)=>x.paradas.forEach(y=>{if(y.id===el.dataset.id){d=x;p=y;di=k}}));if(!p)break;if(p.tipo==='saida'){editOrigin(t,d,p);break}if(p===dayEnd(d)){ui.pernOpen=true;openDest(t,di);ui.pernOpen=false;break}const i=d.paradas.indexOf(p);ui.formPrev=d.paradas[i-1]||null;ui.formStop=p;ui.geoPick=null;{const ty=()=>{const g0=p.geo?[+p.geo.lat,+p.geo.lon].join():'';const r=readStop(p);if(r===true){const g1=p.geo?[+p.geo.lat,+p.geo.lon].join():'';if(g1&&g1!==g0)delete p.ordMan;if(g1&&!p.ordMan&&placeOrder(t,d,p))return r;const typed=p.horaAuto?'':p.hora;setTimeout(()=>orderCheck(t,d,p,typed),80)}return r};openSheet('Editar parada',stopForm(p)+`<div class="mvrow"><span class="lbl">Ordem no dia</span><button type="button" class="btn o s" data-act="mv" data-d="-1" ${i<=1?'disabled':''}>${ic('arrow',16).replace('<svg','<svg style="transform:rotate(-90deg)"')}Subir</button><button type="button" class="btn o s" data-act="mv" data-d="1" ${i===d.paradas.length-1||d.paradas[i+1]===dayEnd(d)?'disabled':''}>${ic('arrow',16).replace('<svg','<svg style="transform:rotate(90deg)"')}Descer</button></div>`,ty,{sync:stopSync,del:()=>{delStop(t,d,p)},nofocus:true})}ui.mv={d,p};break}
-  case 'mv':{const {d,p}=ui.mv||{};if(!d)break;const i=d.paradas.indexOf(p),j=i+(+el.dataset.d);if(j<1||j>=d.paradas.length||d.paradas[j]===dayEnd(d))break;if(!readStop(p))break;const q=d.paradas[j];if(p.est){const before=j>i?d.paradas[j+1]:q;estMove(t,d,p,{before});closeSheet();save();render();toast(short(stopTitle(p))+(j>i?' desceu para depois de ':' subiu para antes de ')+short(q.local||stopTitle(q))+'. Lugar estimado de novo pelo trajeto.');break}const nx0=d.paradas[i+1];[d.paradas[i],d.paradas[j]]=[d.paradas[j],d.paradas[i]];p.ordMan=true;if(isEst(q))q.ordMan=true;markConf(t,p);if(nx0&&nx0!==q)markConf(t,nx0);markConf(t,q);closeSheet();save();render();toast(short(stopTitle(p))+' '+(j>i?'desceu para depois de ':'subiu para antes de ')+short(q.local||stopTitle(q))+'. Confira os trechos marcados.');break}
+  case 'mv':{const {d,p}=ui.mv||{};if(!d)break;const i=d.paradas.indexOf(p),j=i+(+el.dataset.d);if(j<1||j>=d.paradas.length||d.paradas[j]===dayEnd(d))break;if(!readStop(p))break;const q=d.paradas[j];if(p.est){const before=j>i?d.paradas[j+1]:q;estMove(t,d,p,{before});p.ordMan=true;closeSheet();save();render();toast(short(stopTitle(p))+(j>i?' desceu para depois de ':' subiu para antes de ')+short(q.local||stopTitle(q))+'. Lugar estimado de novo pelo trajeto.');break}const nx0=d.paradas[i+1];[d.paradas[i],d.paradas[j]]=[d.paradas[j],d.paradas[i]];p.ordMan=true;if(isEst(q))q.ordMan=true;markConf(t,p);if(nx0&&nx0!==q)markConf(t,nx0);markConf(t,q);closeSheet();save();render();toast(short(stopTitle(p))+' '+(j>i?'desceu para depois de ':'subiu para antes de ')+short(q.local||stopTitle(q))+'. Confira os trechos marcados.');break}
   case 'start':case 'startTrip':if(t)openStart(t);break;
   case 'startId':S.cur=el.dataset.id;save();if(T())openStart(T());break;
   case 'gps':getGps();break;
@@ -1459,7 +1471,7 @@ case 'addDay':{confirmSheet('Dia extra depois do último, fora do plano (previst
   case 'geoRoute':routeForm();break;
   case 'trEdit':{const a=$('#trMan');if(a){a.classList.toggle('hid');if(!a.classList.contains('hid'))$('#sKm')?.focus()}break}
   case 'gpxPick':{const f=$('#gpxF');if(f){f.value='';f.click()}break}
-  case 'leg':if(!t.lock)openLegs(t,ui.day,el.dataset.id);break;
+  case 'leg':if(ui.redoBusy!=null){toast('Espere: o dia está sendo refeito.');break}if(!t.lock)openLegs(t,ui.day,el.dataset.id);break;
   case 'legCalc':if(!t.lock)legCalc(t,el.dataset.id);break;
   case 'legOk':{if(t.lock)break;const {p}=findStop(t,el.dataset.id);if(p&&p.trecho){delete p.trecho.conf;p.trecho.ok=true;save();render();toast('Trecho confirmado')}break}
   case 'legOne':{const id=el.dataset.id;closeSheet();setTimeout(()=>legSheet(t,id),60);break}
