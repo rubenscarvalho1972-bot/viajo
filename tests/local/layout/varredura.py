@@ -22,6 +22,8 @@ CHECK_JS="""()=>{const W=document.documentElement.clientWidth,out=[];
  const root=document.querySelector('#ov.show #sheet')||document.querySelector('#app');
  for(const e of root.querySelectorAll('*')){if(!vis(e))continue;const s=getComputedStyle(e),r=e.getBoundingClientRect(),tx=(e.innerText||e.value||'').trim().replace(/\\s+/g,' ').slice(0,40);
   if(r.right>W+1&&s.position!=='fixed')out.push(['sai da tela',nm(e),tx,Math.round(r.right-W)]);
+  {const box=e.parentElement&&e.parentElement.closest('.card,.stop[data-act],button,.act');/* 09/12: a hora saía do quadro da parada com a letra grande */
+   if(box&&box!==e&&tx&&!e.children.length){const b=box.getBoundingClientRect();if(r.left<b.left-1||r.right>b.right+1)out.push(['sai do quadro',nm(e),tx,Math.round(Math.max(b.left-r.left,r.right-b.right))])}}
   const clip=(s.overflowX!=='visible'||s.textOverflow==='ellipsis')&&e.scrollWidth>e.clientWidth+1&&e.tagName!=='INPUT'&&e.tagName!=='TEXTAREA'&&!['auto','scroll'].includes(s.overflowX);
   if(clip&&tx)out.push(['texto cortado',nm(e),tx,e.scrollWidth-e.clientWidth]);
   if((e.tagName==='BUTTON'||e.dataset.act)&&e.scrollWidth>e.clientWidth+1&&!['auto','scroll'].includes(s.overflowX))out.push(['botão estourado',nm(e),tx,e.scrollWidth-e.clientWidth]);

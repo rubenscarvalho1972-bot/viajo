@@ -26,7 +26,7 @@ with sync_playwright() as p:
     ps=T();ok('R1 sugestões aceitas criam paradas',len(ps)>2,[q['local'] for q in ps])
     ok('R1 paradas no caminho (longitude entre casa e destino)',all(-52.7<q['geo']['lon']<-48.4 for q in ps if q.get('geo')),[(q['local'],q.get('geo')) for q in ps])
     ok('R1 verificador limpo',not h.coer(),h.coer());ok('R1 app sem alerta',not alerts(h),alerts(h))
-    ok('R1 horários sobem (passa da meia-noite com +1)',all('+1' in x or x[:5]>='18:00' for x in h.screen()[1:] if x[:2].isdigit()),h.screen())
+    tt=[int(x[:2])*60+int(x[3:5]) for x in h.screen() if x[:2].isdigit() and x[2:3]==':'];ok('R1 horários sobem (uma virada da meia-noite no máximo; sem "+1" desde 09/12)',sum(1 for a,b in zip(tt,tt[1:]) if b<a)<=1,h.screen())
     # R2 · trocar o destino do dia 1 (Florianópolis → Lages): estimadas recolocadas, trechos refeitos
     h.load(G);n=h.pg.locator('#app .stop[data-act]').count();h.tap('#app .stop[data-act]',n-1,700)
     if h.pg.locator('#sLocal').count():
@@ -52,7 +52,7 @@ with sync_playwright() as p:
         h.tap('#app [data-act=redoDay]',0,500);h.tap('#sheet [data-act=sheetOk]',0,300);waitredo(h)
         a=[(q['local'],q['tipo']) for q in T(di)]
         def mins(x):
-            h=x.split(' · ')[0];return int(h[:2])*60+int(h[3:5])+(1440 if '+1' in h[:8] else 0) if h[:2].isdigit() else None
+            h=x.split(' · ')[0];return int(h[:2])*60+int(h[3:5])+(1440 if int(h[:2])<12 else 0) if h[:2].isdigit() else None
         sc=h.screen();gap=[(a,b) for a,b in zip(sc,sc[1:]) if ' · Descanso · ' in a and 'Refeição' in b and mins(a) is not None and mins(b) is not None and mins(b)-mins(a)<=60]
         ok(f'R4 dia {di+1} sem descanso até 1 h antes do almoço',not gap,(gap,sc))
         ok(f'R4 dia {di+1} refeito sem problema',not h.coer() and not alerts(h),(h.coer(),alerts(h)))
