@@ -174,7 +174,9 @@ def a_destino(P,rnd,di,lo,hi,tag):
     P.plano(di);P.pg.locator(f'#app [data-act=dest][data-i="{di}"]').first.click();P.pg.wait_for_timeout(500)
     if P.pg.locator('#sheet .chips[data-name=dModo] button[data-v=seguir]').count():P.pg.locator('#sheet .chips[data-name=dModo] button[data-v=seguir]').click();P.pg.wait_for_timeout(200)
     if not P.pick_place('#sLocal',nm):raise Skip(f'mapa não achou {nm}')
-    P.ok(700);return f'{tag}: destino {d["paradas"][-1]["local"]} → {nm}'
+    P.ok(700)
+    if P.pg.locator('#dCascBox button[data-v=leva]').count():P.pg.locator('#dCascBox button[data-v=leva]').click();P.ok(700)
+    return f'{tag}: destino {d["paradas"][-1]["local"]} → {nm}'
 def a_destino_perto(P,rnd,di):return a_destino(P,rnd,di,40,140,'trocar destino (outra cidade perto)')
 def a_destino_longe(P,rnd,di):return a_destino(P,rnd,di,150,320,'trocar destino (cidade mais longe)')
 def a_apagar(P,rnd,di):

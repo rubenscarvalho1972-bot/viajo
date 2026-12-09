@@ -13,7 +13,7 @@ with sync_playwright() as p:
     for n,a,e in r:ok(f'2-A combustível de todo o km ({n})',abs(a-e)<=2,f'{a} × {e}')
     P.plano(3);ok('2-A último dia mostra "completar o tanque"','completar o tanque' in P.pg.inner_text('#app'),P.pg.inner_text('#app')[:300])
     # 5-A: preço na Nova viagem
-    P.close();P.pg.goto('file://'+APP+'#viagens');P.pg.wait_for_timeout(500);P.pg.locator('#app [data-act=newTrip]').first.click();P.pg.wait_for_timeout(400)
+    P.close();P.pg.goto(APPURL+'#viagens');P.pg.wait_for_timeout(500);P.pg.locator('#app [data-act=newTrip]').first.click();P.pg.wait_for_timeout(400)
     v=P.pg.input_value('#nPreco') if P.pg.locator('#nPreco').count() else None
     ok('5-A Nova viagem tem preço do litro preenchido',v not in (None,''),v)
     P.pg.fill('#nNome','Teste preço');P.pg.fill('#nPreco','6,79');P.ok(800)
