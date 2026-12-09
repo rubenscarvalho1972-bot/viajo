@@ -163,6 +163,36 @@ def main():
         if ab:P.close()
         P.pg.wait_for_timeout(2000);NET['down']=False;P.pg.evaluate("()=>window.dispatchEvent(new Event('online'))");P.pg.wait_for_timeout(800);P.idle()
         t=P.T();e=t['dias'][9]['paradas'][-1];step('12. mapa de volta: dia 10 recalculado (tem lugar e km)',bool(e.get('geo')) and kmdia(t)[9]>0,(e['local'],e.get('geo'),kmdia(t)[9]))
+        # 12b. cidade fora do caminho (dia 9 vai para Bonito, ~200 km de desvio)
+        antes=set(P.rules());dest(P,8,'Bonito',label='12b. dia 9 → Bonito (fora do caminho)')
+        t=P.T();step('12b. dia 10 passou a sair de Bonito',t['dias'][9]['paradas'][0]['local'].split(' (')[0]=='Bonito',t['dias'][9]['paradas'][0]['local'])
+        n=novos(P,antes);step('12b. sem erro novo',not n,n)
+        # 12c. último dia: dormir numa cidade antes de casa e depois voltar para casa
+        t=P.T();ul=len(t['dias'])-1;antes=set(P.rules())
+        dest(P,ul,'Xanxerê',modo='seguir',label='12c. último dia → Xanxerê (não volta para casa)')
+        t=P.T();step('12c. último dia termina em Xanxerê',t['dias'][ul]['paradas'][-1]['local'].startswith('Xanxerê'),t['dias'][ul]['paradas'][-1]['local'])
+        dest(P,ul,modo='casa',label='12c. último dia volta para casa')
+        t=P.T();step('12c. último dia termina em casa de novo',t['dias'][ul]['paradas'][-1]['tipo']=='chegada',t['dias'][ul]['paradas'][-1])
+        n=novos(P,antes);step('12c. sem erro novo',not n,n)
+        # 12d. apagar o hotel (nome e endereço) de um pernoite
+        antes=set(P.rules());dest(P,1,hotel='',end='',label='12d. apagar nome e endereço do hotel do dia 2')
+        t=P.T();e=t['dias'][1]['paradas'][-1];c2=e['local'].split(' (')[0]
+        step('12d. pernoite fica na cidade (ponto perto dela)',near(e.get('geo'),c2,30) if c2 in C else bool(e.get('geo')),e.get('geo'))
+        n=novos(P,antes);step('12d. sem erro novo',not n,n)
+        # 12e. atração fora do caminho: desvio moderado aceita; desvio enorme recusa mostrando o porquê
+        t=P.T();d=t['dias'][1];a=d['paradas'][0]['geo'];e=d['paradas'][-1]['geo'];A=(a['lat'],a['lon']);E=(e['lat'],e['lon']);D=hav(A,E)
+        cand=sorted([c for c in C if 40<hav(A,C[c][:2])+hav(C[c][:2],E)-D<160],key=lambda c:hav(A,C[c][:2])+hav(C[c][:2],E)-D)
+        step('12e. existe cidade para desvio moderado',bool(cand),(A,E))
+        if cand:
+            c=cand[0];antes=set(P.rules())
+            P.plano(1);P.pg.locator('#app [data-act=addStop]').first.click();P.pg.wait_for_timeout(400);P.pg.locator('#sheet .chips button:has-text("Passeio")').first.click()
+            ok=P.pick_place('#sLocal',c);P.ok(800);ab=P.sheet();step(f'12e. atração com desvio de {round(hav(A,C[c][:2])+hav(C[c][:2],E)-D)} km ({c}): ✓ salvou',ok and not ab,P.toast())
+            if ab:P.close()
+            P.idle();n=novos(P,antes);step('12e. sem erro novo',not n,n)
+        P.plano(1);P.pg.locator('#app [data-act=addStop]').first.click();P.pg.wait_for_timeout(400);P.pg.locator('#sheet .chips button:has-text("Passeio")').first.click()
+        P.pick_place('#sLocal','Porto Alegre');P.pg.wait_for_timeout(1500);P.ok(800)
+        vis=P.pg.evaluate("()=>{const g=document.getElementById('geoConf');return !!g&&g.innerText.trim().length>0&&g.getBoundingClientRect().height>0}")
+        step('12e. atração absurda (Porto Alegre no dia 2): recusa E mostra o porquê na janela',P.sheet() and vis,P.toast());P.close();P.idle()
         # 13. partir: o plano trava
         P.pg.goto(APPURL+'#diario');P.pg.wait_for_timeout(700);P.pg.evaluate("()=>{const b=document.querySelector('[data-act=startTrip],[data-act=start]');b&&b.click()}");P.pg.wait_for_timeout(600)
         if P.pg.locator('#rHod').count():P.pg.fill('#rHod','50000');P.ok(800)
