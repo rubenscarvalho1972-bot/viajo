@@ -376,10 +376,11 @@ let geoCT=null;
 /* pernoite: onde o endereço caiu, e se está longe da cidade escolhida */
 async function hConf(){const box=$('#hConf');if(!box)return;const q=val('hEnd').trim();box.dataset.far='';if(q.length<4){box.innerHTML='';return}
   const city=ui.geoPick||(ui.destCtx&&dayEnd(T()?.dias[ui.destCtx.di]||{paradas:[]})?.geo)||null;let pt=parseCoords(q);
-  try{if(!pt){const r=await geoSearch(q,city);if(val('hEnd').trim()!==q)return;pt=r[0]||null}}catch(e){box.innerHTML='';return}
+  const typed=!!pt;/* endereço digitado: vale o resultado mais perto da cidade; se nenhum fica a menos de 80 km, é como não achado (o dia usa a cidade) — só coordenadas coladas longe bloqueiam */
+  try{if(!pt){const r=await geoSearch(q,city);if(val('hEnd').trim()!==q)return;const rs=city?r.filter(x=>hav(gpt(city),gpt(x))<=80).sort((a,b)=>hav(gpt(city),gpt(a))-hav(gpt(city),gpt(b))):r;pt=rs[0]||null}}catch(e){box.innerHTML='';return}
   if(!pt){box.innerHTML=`<div class="xs" style="margin-top:2px;color:var(--a)">Endereço não achado no mapa: o dia usa a cidade. Para o ponto exato, cole as coordenadas do Google Maps.</div>`;return}
   let lbl=isCoordName(pt.label||'')?'':pt.label;if(!lbl){try{lbl=await revGeo(pt)||''}catch(e){}}
-  const d=city?hav(gpt(city),gpt(pt)):null,far=d!=null&&d>80,cn=city?short(city.city||city.label||''):'';
+  const d=city?hav(gpt(city),gpt(pt)):null,far=typed&&d!=null&&d>80,cn=city?short(city.city||city.label||''):'';
   box.dataset.far=far?'1':'';
   box.innerHTML=far?`<div class="gconf bad">${ic('pin',16)}<div><b>${esc(lbl||'Ponto marcado')} — longe de ${esc(cn||'da cidade')}</b><div class="xs">${nf(Math.round(d))} km em linha reta. Confira o endereço ou cole as coordenadas do Google Maps.</div></div></div>`
    :`<div class="gconf">${ic('pin',16)}<div><b>${esc(lbl||'Ponto marcado')}</b>${d!=null?`<div class="xs mu">${nf(Math.round(d))} km do centro de ${esc(cn)}</div>`:''}</div></div>`}
@@ -1299,7 +1300,7 @@ function destSync(){const ctx=ui.destCtx;if(!ctx)return;const m=chipVal('dModo')
    const ab=chipVals('hAb').length>0,fr=$('#hFuelRow');if(fr)fr.classList.toggle('hid',!ab);const fv=ab?(ui.destFuelV||0):0;const fs=$('#hFuelSub'),fb=$('#hFuelV');if(fs)fs.textContent=ab&&ui.destFuelV>0.5?nf(ui.destFuelL||0,1)+' L para repor o que foi rodado':'calculado ao salvar';if(fb)fb.textContent=ab&&ui.destFuelV>0.5?brl0(ui.destFuelV):'—';const tb=$('#hTot');if(tb)tb.textContent=brl0(hv+jv+fv)}
   const ml=meal(t),n=nP(t),cafeOn=chipVals('hCafe').length>0;const caf=df.food==='incl'?'com os anfitriões':df.food==='acamp'?'no acampamento (das compras)':(ht==='hotel'||ht==='airbnb')&&cafeOn?'incluso':'fora, '+brl0(ml.cafe*n);
   const hi=$('#hInfo');if(hi){const jx=df.food==='incl'?'Jantar com os anfitriões. ':df.food==='acamp'?'Jantar no acampamento (das compras). ':'';hi.textContent=jx+(last?'':'Café de amanhã: '+caf+'.');hi.classList.toggle('hid',!hi.textContent)}fuelEstSync()}
-function readDest(t,di){if($('#hConf')?.dataset.far==='1'){toast('O endereço do pernoite está longe da cidade escolhida. Corrija o endereço ou apague o campo.');return false}const d=t.dias[di],s0=d.paradas[0],ctx=ui.destCtx,m=chipVal('dModo')||ctx.mode;let p=dayEnd(d);const isNew=!p;let was;
+function readDest(t,di){if($('#hConf')?.dataset.far==='1'){const dt=$('#hConf').closest('details');if(dt)dt.open=true;$('#hEnd')?.scrollIntoView({block:'center'});toast('As coordenadas do pernoite estão longe da cidade escolhida. Corrija ou apague o campo.');return false}const d=t.dias[di],s0=d.paradas[0],ctx=ui.destCtx,m=chipVal('dModo')||ctx.mode;let p=dayEnd(d);const isNew=!p;let was;
   /* decisão 1-A (08/12): trocar a cidade de um dia do qual os dias livres seguintes dependem pergunta antes, na própria janela */
   const casc=[];{const e1=dayEnd(d),loc1=m==='seguir'?val('sLocal').trim():'';if(e1&&e1.tipo==='hospedagem'&&loc1&&e1.local&&loc1!==e1.local)for(let k=di+1;k<t.dias.length&&isDest(t.dias[k]);k++){const ek=dayEnd(t.dias[k]);if(!ek||ek.local!==e1.local)break;casc.push(k)}}
   let cascLeva=false;if(casc.length){const a=chipVal('dCasc');if(!a){const nm=short(dayEnd(d).local),nw=short(val('sLocal').trim()),dd=casc.length>1?'Os dias '+(casc[0]+1)+' a '+(casc[casc.length-1]+1)+' eram':'O dia '+(casc[0]+1)+' era';
@@ -1316,7 +1317,7 @@ function readDest(t,di){if($('#hConf')?.dataset.far==='1'){toast('O endereço do
     /* dias livres seguintes no mesmo lugar: mesma hospedagem (tipo, nome, endereço, cozinha; a diária só se era igual) */
     {const di0=t.dias.indexOf(d);for(let k=di0+1;k<t.dias.length&&isDest(t.dias[k]);k++){const e=dayEnd(t.dias[k]);if(!e||e.tipo!=='hospedagem'||e.local!==p.local)break;const eh=Object.assign({},e.hosp||{});const sameV=!(+eh.valor)||+eh.valor===+oldH.valor;Object.assign(eh,{tipo:p.hosp.tipo,nome:p.hosp.nome,end:p.hosp.end,tel:p.hosp.tel,cod:p.hosp.cod,cafe:p.hosp.cafe});if(p.hosp.por)eh.por=p.hosp.por;else delete eh.por;if(sameV)eh.valor=p.hosp.valor;if(p.hosp.cozinha)eh.cozinha=true;else delete eh.cozinha;e.hosp=eh;e.addr=p.addr||e.addr;e.custo=hospCost(t,e)}}
     /* cidade trocada sem mexer no endereço do pernoite: o endereço era da cidade antiga, sai (senão o mapa continua indo para lá) */
-    if(m==='seguir'&&!isNew&&was&&loc!==was&&!ui.geoPick&&p.hosp.end&&p.hosp.end===(oldH.end||'')){p.hosp.end='';setTimeout(()=>toast('O endereço do pernoite era de '+short(was)+' e foi tirado. Ponha o novo, se tiver.'),900)}
+    if(m==='seguir'&&!isNew&&was&&short(loc)!==short(was)&&p.hosp.end&&p.hosp.end===(oldH.end||'')){p.hosp.end='';setTimeout(()=>toast('O endereço do pernoite era de '+short(was)+' e foi tirado. Ponha o novo, se tiver.'),900)}
     p.addr=p.hosp.end||(m==='ficar'?addrOf(s0):'');p.custo=hospCost(t,p)}
   {const jf=$('#hJan')?(val('hJan')||'').trim():null;if(jf!==null){if(jf==='')d.jantarV=null;else d.jantarV=pn(jf)}}p.tambem=(p.tambem||[]).filter(k=>k!=='refeicao'&&k!=='abastecimento');if(p.tipo==='hospedagem'&&chipVals('hAb').length)p.tambem.push('abastecimento');
   const showTr=m!=='ficar'||ctx.mid;p.trecho=showTr?{km:pn(val('sKm')),min:pmin(val('sMin')),terreno:chipVal('sTer')||'estrada',ok:!!(val('sKm')||val('sMin'))}:{km:0,min:0,terreno:'estrada'};
