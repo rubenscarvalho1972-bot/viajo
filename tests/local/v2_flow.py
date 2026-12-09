@@ -97,16 +97,19 @@ with sync_playwright() as p:
     ok('pernoite continua o último do dia',ps[-1]['tipo']=='hospedagem')
     txt=pg.inner_text('#app');ok('parada estimada mostra "perto de"','perto de' in txt)
     # adicionar parada só com horário
+    for _ in range(200):
+        if not pg.evaluate('()=>!!document.documentElement.dataset.calc'):break
+        W(250)
     nb=len(ps);pg.click('[data-act=addStop]');W();pg.click('#sheet .chips[data-name=sTipo] button[data-v=descanso]');pg.fill('#sHora','16:00');W(100)
     hid=pg.locator('#lanBox').is_hidden();ok('descanso mostra opção de lanche',not hid)
     pg.click('[data-act=sheetOk]');W(400)
     s=st();ps2=s['trips'][0]['dias'][0]['paradas'];
-    if len(ps2)==nb:
+    if not any(x.get('usr') for x in ps2) and pg.locator('#ov.show').count():
         # horário pode cair fora; tenta 09:00
         pg.click('[data-act=close]');W(100)
         pg.click('[data-act=addStop]');W();pg.click('#sheet .chips[data-name=sTipo] button[data-v=descanso]');pg.fill('#sHora','09:30');pg.click('[data-act=sheetOk]');W(400);s=st();ps2=s['trips'][0]['dias'][0]['paradas']
-    new=[x for x in ps2 if x['id'] not in {y['id'] for y in ps}]
-    ok('parada só com horário é inserida no trajeto',len(new)==1 and new[0].get('est') and new[0]['trecho']['km']>0,new)
+    new=[x for x in ps2 if x.get('usr')]
+    ok('parada só com horário é inserida no trajeto (e fica sua)',len(new)==1 and new[0].get('est') and new[0]['trecho']['km']>0,new)
     W(5000)
     for _ in range(120):
         if not pg.evaluate('!!document.documentElement.dataset.calc'):break

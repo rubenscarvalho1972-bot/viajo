@@ -20,7 +20,10 @@ with sync_playwright() as p:
     pg.locator('#sheet [data-act=geoPick]').first.click();pg.wait_for_timeout(300)
     ok('escolheu: No mapa: Lages','No mapa' in pg.inner_text('#dGeoSt') and 'Lages' in pg.inner_text('#dGeoSt'),pg.inner_text('#dGeoSt'))
     pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
-    while pg.locator('#ov.show').count():pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
+    for _ in range(6):
+        if not pg.locator('#ov.show').count():break
+        if pg.locator('#dCascBox button[data-v=leva]').count() and not pg.locator('#dCascBox button.on').count():pg.locator('#dCascBox button[data-v=leva]').click()
+        pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
     tt=waitToast(pg,['refeito','Não consegui','Não achei']);h.idle(60000)
     ok('ao salvar, o dia é refeito sozinho','Dia 1 refeito para' in tt,tt)
     ps=T();ok('dia termina em Lages e nada passa de Lages',ps[-1]['local'].startswith('Lages') and all(q['geo']['lon']<-50.2 for q in ps[:-1] if q.get('geo')),[(q['local'][:20],q.get('geo') and round(q['geo']['lon'],2)) for q in ps])
@@ -31,7 +34,10 @@ with sync_playwright() as p:
     h.load(G);openDest(pg);pg.fill('#sLocal','Xyzópolis');pg.wait_for_timeout(1500)
     ok('cidade inexistente: Não está no mapa','Não está no mapa' in pg.inner_text('#dGeoSt'),pg.inner_text('#dGeoSt'))
     pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
-    while pg.locator('#ov.show').count():pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
+    for _ in range(6):
+        if not pg.locator('#ov.show').count():break
+        if pg.locator('#dCascBox button[data-v=leva]').count() and not pg.locator('#dCascBox button.on').count():pg.locator('#dCascBox button[data-v=leva]').click()
+        pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
     tt=waitToast(pg,['refeito','Não consegui','Não achei']);h.idle(60000);pg.wait_for_timeout(500)
     ok('aviso diz qual lugar não foi achado','Não achei' in tt,tt)
     ok('cartão do destino: sem lugar no mapa','sem lugar no mapa' in pg.inner_text('#app'))

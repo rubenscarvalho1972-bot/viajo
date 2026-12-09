@@ -61,6 +61,9 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape');pg.wait_for_timeout(300);pg.keyboard.press('Escape');pg.wait_for_timeout(300)
     # pernoite: Onde fica com linha de confirmação
     pg.evaluate("()=>[...document.querySelectorAll('[data-act=day]')][2].click()");pg.wait_for_timeout(300)
+    for _ in range(120):
+        if not pg.evaluate('()=>!!document.documentElement.dataset.calc'):break
+        pg.wait_for_timeout(250)
     pg.evaluate("()=>{const b=document.querySelector('#app [data-act=dest],#app [data-act=destMode]');b.click()}");pg.wait_for_timeout(800)
     if not pg.evaluate("document.getElementById('hospDet')?.open"):pg.click('#hospDet summary');pg.wait_for_timeout(150)
     ok('pernoite com Endereço','Endereço' in pg.inner_html('#sheet'))
