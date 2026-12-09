@@ -25,7 +25,7 @@ class PP(Pg):
         s.tid=None;s.pg=b.new_page(viewport={'width':390,'height':900});s.err=[];s.busca=[];s.net={'falha':0}
         s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]))
         if not REAL:s.pg.route('**/*',mock)
-        else:s.pg.route('**/fonts.googleapis.com/**',lambda r:r.abort())
+        else:s.pg.route('**/*',lambda r:r.abort() if (NET['down'] and r.request.url.startswith('http')) or 'fonts.googleapis' in r.request.url else r.continue_())
         s.pg.add_init_script("{const T=new Date('2026-12-09T09:00:00-03:00').getTime(),f=Date.now,o=T-f();Date.now=()=>f()+o;const _D=Date;Date=class extends _D{constructor(...a){if(a.length)super(...a);else super(_D.now())}static now(){return _D.now()}}}")
         s.pg.goto(BLANK);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(B));s.pg.goto('file://'+APP+'#viagens');s.pg.wait_for_timeout(700)
     def T(s):
