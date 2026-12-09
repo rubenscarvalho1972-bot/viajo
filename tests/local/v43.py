@@ -2,7 +2,7 @@
 import sys,os,json
 H='/home/claude/viajo-repo/tests/bateria';sys.path.insert(0,H);__file__=H+'/robo.py'
 sys.argv=['robo.py','/home/claude/app/index.html','/home/claude/viajo-repo/tests/mapa/viagens.json','/tmp/v43','varredura','1']
-src=open(__file__).read().replace('\nmain()\n','\n');exec(compile(src,'robo','exec'))
+src=open(__file__).read().replace('\nmain()\n','\n').replace('if __name__=="__main__":main()','');exec(compile(src,'robo','exec'))
 R=[];ok=lambda n,c,x='':(R.append((n,bool(c))),print(('ok   ' if c else 'FALHOU ')+n,('' if c else x)))
 def tid(n):return [t for t in B0['trips'] if t['nome'].startswith(n)][0]['id']
 with sync_playwright() as p:

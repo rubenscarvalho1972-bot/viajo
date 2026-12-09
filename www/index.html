@@ -361,17 +361,27 @@ function openFech(t,di){const c=calc(t),d=allDays(t)[di],closed=(t.fech||{})[d.i
 function originGeoSet(t,stop,geo){stop.geo=geo;const d0=t.dias[0];if(d0&&d0.paradas[0]===stop){const k=t.origem||(S.casa?'casa':'outro');if(k==='casa')S.casaGeo=geo;else if(k==='outro')t.origemGeo=geo;return}t.dias.forEach((d,i)=>{if(i>0&&d.paradas[0]===stop&&stop.auto!==false){const pd=t.dias[i-1].paradas;const l=pd[pd.length-1];if(l&&l!==pd[0])l.geo=geo}})}
 /* paradas que o mapa não achou (mostradas em vermelho no Plano) */
 const geoMiss={};
+/* mapa "do contra" (09/12): o mesmo nome existe em vários estados. Nunca pegar o primeiro resultado às cegas:
+   com o estado no texto ("Dourados (MS)", "Dourados - MS"), fica o do estado; senão, o mais perto da referência (parada vizinha) */
+function ufOf(txt){const m=String(txt||'').match(/(?:\(|[-,]\s*)([A-Z]{2})\)?\s*$/);return m?m[1]:''}
+function bestGeo(list,txt,ref){if(!list||!list.length)return list||[];let L=list;const uf=ufOf(txt);if(uf){const f=L.filter(y=>new RegExp('\\('+uf+'\\)|\\b'+uf+'\\b').test(String(y.label||'')+' '+String(y.uf||'')));if(f.length)L=f}
+  if(ref)L=L.slice().sort((a,b)=>hav(gpt(ref),gpt(a))-hav(gpt(ref),gpt(b)));return L}
+function refGeo(t,stop){const {d,di}=findStop(t,stop.id);if(d){const i=d.paradas.indexOf(stop);for(let j=i-1;j>=0;j--)if(d.paradas[j].geo)return d.paradas[j].geo;for(let k=di-1;k>=0;k--){const e=dayEnd(t.dias[k]);if(e?.geo)return e.geo}for(let j=i+1;j<d.paradas.length;j++)if(d.paradas[j].geo)return d.paradas[j].geo}return S.casaGeo||null}
 async function ensureGeo(t,stop){if(stop.geo)return stop.geo;if(!stop.addr&&(stop.est||stop.sug||/^local a definir$/i.test(String(stop.local||'').trim())))throw new Error('"'+(stop.local||'parada')+'" ainda não tem lugar. Toque na parada e informe o lugar, ou digite os km à mão');const txt=addrOf(stop);if(!txt)throw new Error('Defina o local de '+(stop.tipo==='saida'?'partida':'"'+(stop.local||'parada')+'"')+' primeiro.');
   /* com endereço e cidade: acha a cidade, depois o endereço perto dela; endereço que o mapa não conhece, ou que cai longe (outra cidade, outro país), não trava o dia: fica a cidade */
   const lc=String(stop.local||'').trim(),br=x=>x.filter(y=>y.br);let r;
-  if(stop.addr&&lc&&lc!==txt&&!/^local a definir$|^perto de /i.test(lc)&&!parseCoords(txt)){const c=br(await geoSearch(lc))[0]||null;const ar=br(await geoSearch(txt,c||undefined)).filter(y=>!c||hav([+c.lat,+c.lon],[+y.lat,+y.lon])<60);r=ar.length?ar:c?[c]:[]}
-  else{const r0=await geoSearch(txt);r=br(r0).length?br(r0):r0}
+  const ref=refGeo(t,stop);
+  if(stop.addr&&lc&&lc!==txt&&!/^local a definir$|^perto de /i.test(lc)&&!parseCoords(txt)){const c=bestGeo(br(await geoSearch(lc,ref||undefined)),lc,ref)[0]||null;const ar=bestGeo(br(await geoSearch(txt,c||undefined)).filter(y=>!c||hav([+c.lat,+c.lon],[+y.lat,+y.lon])<60),'',c);r=ar.length?ar:c?[c]:[]}
+  else{const r0=await geoSearch(txt,ref||undefined);r=bestGeo(br(r0).length?br(r0):r0,txt,ref)}
   if(!r.length){geoMiss[stop.id]=1;const er=new Error('Não achei "'+txt+'" no mapa. Toque em "'+short(stop.local||txt)+'" e escolha uma das sugestões.');er.lugar=1;throw er}delete geoMiss[stop.id];originGeoSet(t,stop,r[0]);return r[0]}
 let geoT=null;
 /* "Onde fica": mostra onde o lugar caiu no mapa e trava lugar fora do caminho do dia */
 const gpt=g=>[+g.lat,+g.lon];
 function nextOf(){const t=T(),pv=ui.formPrev;if(!t||!pv)return null;const {d}=findStop(t,pv.id);if(!d)return null;const i=d.paradas.indexOf(pv),me=ui.formStop?.id;for(let j=i+1;j<d.paradas.length;j++){const q=d.paradas[j];if(q.id===me)continue;return q.geo||null}return null}
-function farOf(pt){const a=ui.formPrev?.geo;if(!a||!pt)return null;const d1=hav(gpt(a),gpt(pt)),n=nextOf();if(n){const dir=hav(gpt(a),gpt(n)),det=d1+hav(gpt(pt),gpt(n))-dir;return {d1,far:det>Math.max(300,dir)}}return {d1,far:d1>700}}
+function farOf(pt){const a=ui.formPrev?.geo;if(!a||!pt)return null;const d1=hav(gpt(a),gpt(pt)),n=nextOf();
+  /* parada nova (ainda sem posição): o desvio é medido contra o trecho do dia mais perto dela, não só contra a parada anterior — atração de ida e volta saindo do hotel não é "fora do caminho" (09/12) */
+  if(!ui.formStop){const t=T(),{d}=t?findStop(t,ui.formPrev.id):{};const g=(d?.paradas||[]).map(p=>p.geo).filter(Boolean);if(g.length>1){let best=1e9,dir0=0;for(let i=0;i+1<g.length;i++){const x=gpt(g[i]),y=gpt(g[i+1]),dir=hav(x,y),det=hav(x,gpt(pt))+hav(gpt(pt),y)-dir;if(det<best){best=det;dir0=dir}}return {d1,far:best>Math.max(300,dir0)}}}
+  if(n){const dir=hav(gpt(a),gpt(n)),det=d1+hav(gpt(pt),gpt(n))-dir;return {d1,far:det>Math.max(300,dir)}}return {d1,far:d1>700}}
 let geoCT=null;
 /* pernoite: onde o endereço caiu, e se está longe da cidade escolhida */
 async function hConf(){const box=$('#hConf');if(!box)return;const q=val('hEnd').trim();box.dataset.far='';if(q.length<4){box.innerHTML='';return}
@@ -389,7 +399,7 @@ async function geoConf(){const box=$('#geoConf');if(!box)return;const st=ui.form
   if(!pt&&st&&st.geo&&(onde===(st.addr||'')))pt=st.geo;
   if(!pt&&onde){box.innerHTML='';box.dataset.far='';return}
   if(!pt){const nm=val('sNome').trim();if(nm.length<3||/a definir/i.test(nm)){box.innerHTML=$('#locHint')?'':`<div class="xs mu" style="margin-top:2px">Sem lugar no mapa: o trecho usa o km informado.</div>`;box.dataset.far='';return}
-    try{const r=await geoSearch(nm,ui.formPrev?.geo);if(!$('#geoConf')||val('sNome').trim()!==nm||val('sLocal').trim())return;pt=r[0]||null;src='nome'}catch(e){box.innerHTML='';return}
+    try{const r=await geoSearch(nm,ui.formPrev?.geo);if(!$('#geoConf')||val('sNome').trim()!==nm||val('sLocal').trim())return;pt=bestGeo(r,nm,ui.formPrev?.geo)[0]||null;src='nome'}catch(e){box.innerHTML='';return}
     if(!pt){box.innerHTML=`<div class="xs mu" style="margin-top:2px">"${esc(nm)}" não está no mapa: informe a cidade ou as coordenadas em "Onde fica".</div>`;box.dataset.far='';return}}
   const lbl=pt.city||(isCoordName(pt.label||'')?'':pt.label)||'';const fc=farOf(pt);const km=fc?nf(Math.round(fc.d1))+' km em linha reta da parada anterior':'';
   const sub=[km,src==='nome'?'pelo nome':isCoordName(onde)?'pelas coordenadas':''].filter(Boolean).join(' · ');
@@ -413,7 +423,7 @@ function fixCoordNames(t){ui.cnTried=ui.cnTried||{};const L2=[];t.dias.forEach(d
 async function routeForm(){const t=T(),m=$('#geoMsg');const say=(x,c)=>{if(m){m.textContent=x;m.className='gmsg '+(c||'')}};const prev=ui.formPrev;if(!prev){say('Esta é a primeira parada do dia: não há trecho antes dela.','err');return}
   say('Calculando a rota…');
   try{const a=await ensureGeo(t,prev);let b=ui.geoPick||null;
-    if(!b){const st=ui.formStop;const txt=$('#sLocal')?val('sLocal').trim():'';if(st&&st.geo&&(!txt||txt===st.local||txt===st.addr))b=st.geo;else{const he=$('#hEnd')?val('hEnd').trim():'';const q=txt||he||($('#sNome')?val('sNome').trim():'')||addrOf(st||{});if(!q)throw new Error($('#hEnd')?'Informe a cidade onde vocês dormem (no alto da janela) ou o endereço.':'Informe o local desta parada.');const r=await geoSearch(q,a);if(!r.length)throw new Error('Não achei "'+q+'" no mapa. Escolha uma das sugestões da lista.');b=r[0];ui.geoPick=b}}
+    if(!b){const st=ui.formStop;const txt=$('#sLocal')?val('sLocal').trim():'';if(st&&st.geo&&(!txt||txt===st.local||txt===st.addr))b=st.geo;else{const he=$('#hEnd')?val('hEnd').trim():'';const q=txt||he||($('#sNome')?val('sNome').trim():'')||addrOf(st||{});if(!q)throw new Error($('#hEnd')?'Informe a cidade onde vocês dormem (no alto da janela) ou o endereço.':'Informe o local desta parada.');const r=await geoSearch(q,a);if(!r.length)throw new Error('Não achei "'+q+'" no mapa. Escolha uma das sugestões da lista.');b=bestGeo(r,q,a)[0];ui.geoPick=b}}
     {const nmI=$('#sNome')||$('#sLocal');if(nmI&&!nmI.value.trim()){try{const cn=await revGeo(b);if(cn&&!nmI.value.trim()){nmI.value=cn}}catch(e){}}}
     {const fc=$('#sNome')?farOf(b):null;if(fc&&fc.far){ui.geoPick=null;throw new Error('O mapa achou esse lugar fora do caminho ('+(b.city||short(b.label))+', '+nf(fc.d1)+' km em linha reta da parada anterior). Informe em "Onde fica" a cidade certa ou as coordenadas do Google Maps. Nada foi alterado.')}}const fdi=ui.destCtx?ui.destCtx.di:(prev.id?findStop(t,prev.id).di:null);const rt=await roadRoute(a,b,ui.mirrorUsed?null:fdi);const k=$('#sKm'),mi=$('#sMin');
     /* nome vago ("Sítio", "Fazenda") pode cair do outro lado do país: não troca um trecho curto por um absurdo */
@@ -1556,6 +1566,8 @@ function migrate(t){if(t.v2)return;t.v2=1;
 /* ---------- início do app: migra dados antigos, desenha a tela, liga o voltar e o Abrir do Android ---------- */
 S.trips.forEach(x=>{try{migrate(x);migrate3(x)}catch(e){console.error(e)}});
 if(S.car&&S.car.exemplo){S.car=clone(DEF.car);save()}/* carro gravado pela viagem de exemplo em versões antigas */
+/* internet voltou: o que falhou por falta de sinal (lugar, trecho) é tentado de novo na hora */
+window.addEventListener('online',()=>{Object.keys(autoFail).forEach(k=>delete autoFail[k]);Object.keys(geoMiss).forEach(k=>delete geoMiss[k]);photonDown=0;render()});
 render();
 try{const cap=window.Capacitor;if(isNative()&&cap.nativeCallback&&cap.PluginHeaders&&cap.PluginHeaders.some(h=>h.name==='App'))cap.nativeCallback('App','addListener',{eventName:'backButton'},()=>{if(softClose())return;if(route()!=='viagens'){goBack('viagens');return}cap.nativePromise('App','exitApp',{}).catch(()=>{})})}catch(e){}
 /* abrir um .viajo pelo "Abrir" do WhatsApp/Arquivos: o Android entrega o endereço do arquivo ao app */

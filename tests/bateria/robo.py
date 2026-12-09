@@ -19,8 +19,29 @@ def hav(a,b):
 # ---------- mapa simulado: estrada = linha reta × 1,3; mais lenta no sul (como o real) ----------
 def feat(nm,la,lo,uf,kind='city'):
     return {'type':'Feature','geometry':{'type':'Point','coordinates':[lo,la]},'properties':{'name':nm,'city':nm,'state':UFN.get(uf,uf),'country':'Brasil','countrycode':'BR','osm_key':'place','osm_value':kind,'type':kind}}
+# mapa "do contra" (09/12): cada cidade e cada rua têm homônimos em outros estados, que vêm ANTES do certo; às vezes a busca demora ou falha
+CONTRA=os.environ.get('MAPA','contra')=='contra'
+NET={'down':False,'n':0}
+HOMO=[('CE',-4.1,-38.45),('MG',-15.0,-42.9),('BA',-12.6,-39.1),('GO',-16.7,-49.3),('PA',-1.4,-48.5)]
+def contra_feats(q):
+    import unicodedata
+    nq=unicodedata.normalize('NFD',q.lower());nq=''.join(c for c in nq if unicodedata.category(c)!='Mn')
+    def nn(x):x=unicodedata.normalize('NFD',x.lower());return ''.join(c for c in x if unicodedata.category(c)!='Mn')
+    cities=[k for k in C if nn(k) in nq]
+    rua=re.match(r'\s*((rua|r\.|av\.?|avenida|rodovia|estrada|travessa)\s+[^,0-9]+)',q,re.I)
+    out=[]
+    if rua:
+        nm=rua.group(1).strip().title()
+        for uf,la,lo in HOMO[:3]:out.append(feat(nm,la,lo,uf,'street'))
+        for k in cities:la,lo,uf=C[k];out.append(feat(nm,la+0.012,lo+0.009,uf,'street'))
+        return out
+    for k in cities:
+        for uf,la,lo in HOMO[:3]:out.append(feat(k,la+0.3,lo+0.3,uf))
+    for k in cities:out.append(feat(k,*C[k]))
+    return out
 def mock(r):
     u=r.request.url
+    if NET['down'] and u.startswith('http'):return r.abort()
     if 'routing.openstreetmap' in u or 'router.project-osrm' in u:
         cs=[(float(la),float(lo)) for lo,la in re.findall(r'([-\d.]+),([-\d.]+)',u.split('/driving/')[1].split('?')[0])]
         km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3
@@ -32,8 +53,10 @@ def mock(r):
             k=min(C,key=lambda k:hav((la,lo),C[k][:2]));la2,lo2,uf=C[k];nm=k if hav((la,lo),(la2,lo2))<45 else 'Lugarejo'
             f=[feat(nm,la,lo,uf)]
         else:
-            q=re.search(r'[?&]q=([^&]*)',u);q=(q and urllib.parse.unquote_plus(q.group(1)).lower()) or ''
-            f=[feat(k,*C[k]) for k in C if k.lower() in q or q.split(',')[0].strip()==k.lower()]
+            q=re.search(r'[?&]q=([^&]*)',u);q0=(q and urllib.parse.unquote_plus(q.group(1))) or '';q=q0.lower()
+            NET['n']+=1
+            if CONTRA and 'photon' in u and NET['n']%9==0:return r.abort()  # às vezes o Photon falha: o app tem que ir ao Nominatim
+            f=contra_feats(q0) if CONTRA else [feat(k,*C[k]) for k in C if k.lower() in q or q.split(',')[0].strip()==k.lower()]
         if 'nominatim' in u:
             return r.fulfill(status=200,content_type='application/json',body=json.dumps([{'lat':str(x['geometry']['coordinates'][1]),'lon':str(x['geometry']['coordinates'][0]),'display_name':x['properties']['name']+', '+x['properties']['state']+', Brasil','name':x['properties']['name'],'address':{'city':x['properties']['name'],'state':x['properties']['state'],'country_code':'br'},'class':'place','type':'city'} for x in f]))
         return r.fulfill(status=200,content_type='application/json',body=json.dumps({'type':'FeatureCollection','features':f}))
@@ -80,7 +103,7 @@ class Pg:
         if not l.count():l=s.pg.locator(f'#app .stop[data-id="{pid}"]')
         l.first.click();s.pg.wait_for_timeout(w)
     def toast(s):return s.pg.inner_text('#toast').strip() if s.pg.locator('#toast').count() else ''
-    def pick_place(s,field,name):
+    def pick_place(s,field,name,uf=None,typed=None):
         log=[];t0=time.time()
         def rq(r):
             if 'photon' in r.url or 'nominatim' in r.url:log.append(f"{round(time.time()-t0,1)}s pede {r.url.split('/')[2]}")
@@ -90,9 +113,13 @@ class Pg:
             if 'photon' in r.url or 'nominatim' in r.url:log.append(f"{round(time.time()-t0,1)}s FALHOU {r.url.split('/')[2]} {r.failure}")
         s.pg.on('request',rq);s.pg.on('response',rs);s.pg.on('requestfailed',rf)
         try:
-            s.pg.fill(field,'');s.pg.type(field,name,delay=20);s.pg.wait_for_timeout(2500 if REAL else 900)
-            for _ in range(50 if REAL else 6):
+            uf=uf or (C[name][2] if name in C else None)
+            s.pg.fill(field,'');s.pg.type(field,typed or name,delay=20);s.pg.wait_for_timeout(2500 if REAL else 900)
+            for _ in range(50 if REAL else 8):
                 g=s.pg.locator('#geoList [data-act=geoPick]')
+                if uf and g.count():  # como uma pessoa: escolhe a do estado certo, não a primeira
+                    gu=s.pg.locator(f'#geoList [data-act=geoPick]:has-text("({uf})")')
+                    if gu.count():g=gu
                 if g.count():
                     s.busca.append(f'{name}: achou em {round(time.time()-t0,1)} s');g.first.click();s.pg.wait_for_timeout(400);return True
                 s.pg.wait_for_timeout(700)
@@ -371,4 +398,4 @@ def md(rep):
             if x.get('dia_depois'):L.append('    - dia depois: '+' | '.join(x['dia_depois']))
         L.append('')
     return '\n'.join(L)
-main()
+if __name__=="__main__":main()

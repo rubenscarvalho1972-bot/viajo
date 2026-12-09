@@ -12,6 +12,7 @@ C={
  'Miranda':(-20.2406,-56.3781,'MS'),'Aquidauana':(-20.4711,-55.7870,'MS'),'Rondonópolis':(-16.4673,-54.6372,'MT'),'Cuiabá':(-15.6014,-56.0979,'MT'),
  'Poconé':(-16.2564,-56.6228,'MT'),'Juscimeira':(-16.0630,-54.8850,'MT'),'Porto Alegre':(-30.0346,-51.2177,'RS'),'Passo Fundo':(-28.2620,-52.4083,'RS'),
  'Erechim':(-27.6364,-52.2697,'RS'),'Caxias do Sul':(-29.1681,-51.1794,'RS'),'Vacaria':(-28.5079,-50.9339,'RS'),'Gramado':(-29.3788,-50.8735,'RS'),
+ 'Porto Jofre':(-17.3600,-56.7700,'MT'),'Ponta Porã':(-22.5361,-55.7256,'MS'),'Maracaju':(-21.6136,-55.1678,'MS'),'Rio Brilhante':(-21.8019,-54.5464,'MS'),'Jardim':(-21.4800,-56.1381,'MS'),'Sonora':(-17.5770,-54.7570,'MS'),'Sidrolândia':(-20.9302,-54.9692,'MS'),
  'Itaquiraí':(-23.4778,-54.1872,'MS'),'Santa Izabel do Oeste':(-25.8250,-53.4800,'PR'),'Tavares':(-31.2850,-51.0950,'RS'),'Mostardas':(-31.1070,-50.9170,'RS'),
 }
 UFN={'SC':'Santa Catarina','PR':'Paraná','MS':'Mato Grosso do Sul','MT':'Mato Grosso','RS':'Rio Grande do Sul'}

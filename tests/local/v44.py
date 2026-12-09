@@ -2,7 +2,7 @@
 import sys,os,json,re
 H='/home/claude/viajo-repo/tests/bateria';sys.path.insert(0,H);__file__=H+'/robo.py'
 sys.argv=['robo.py','/home/claude/app/index.html','/home/claude/viajo-repo/tests/mapa/viagens.json','/tmp/v43','varredura','1']
-src=open(__file__).read().replace('\nmain()\n','\n');exec(compile(src,'robo','exec'))
+src=open(__file__).read().replace('\nmain()\n','\n').replace('if __name__=="__main__":main()','');exec(compile(src,'robo','exec'))
 _m=mock
 def mock2(r):
     u=r.request.url
