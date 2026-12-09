@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        viagem: ['Formatura', 'Férias', 'Pantanal']
+        viagem: ['Planejador', 'Formatura', 'Férias', 'Pantanal']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,7 +44,9 @@ jobs:
         env:
           MAPA: real
           VIAGEM: ${{ matrix.viagem }}
-        run: python tests/bateria/robo.py www/index.html tests/mapa/viagens.json relatorio "${{ github.event.inputs.modo || 'varredura' }}" "${{ github.event.inputs.seed || '1' }}" 12
+        run: |
+          if [ "$VIAGEM" = "Planejador" ]; then python tests/bateria/planejador.py www/index.html relatorio; cp relatorio/planejador.md relatorio/bateria_planejador.md
+          else python tests/bateria/robo.py www/index.html tests/mapa/viagens.json relatorio "${{ github.event.inputs.modo || 'varredura' }}" "${{ github.event.inputs.seed || '1' }}" 12; fi
       - name: Relatório como avisos
         if: always()
         run: |

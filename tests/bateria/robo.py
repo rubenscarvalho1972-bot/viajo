@@ -12,15 +12,44 @@ CHROME=os.environ.get('CHROME','/usr/bin/google-chrome' if os.path.exists('/usr/
 OUT=os.path.abspath(OUT);os.makedirs(OUT,exist_ok=True);APP=os.path.join(OUT,'app_bateria.html')
 subprocess.run([sys.executable,os.path.join(HERE,'prep.py'),SRC_APP,APP],check=True)
 RULES=open(os.path.join(HERE,'regras.js')).read();RULES=RULES[RULES.index('() =>'):].rstrip().rstrip(';')
-BLANK='file://'+os.path.abspath(os.path.join(HERE,'..','local','edicao','blank.html'))
+# o app é servido por http://localhost (como no APK, que roda em https://localhost): o Nominatim recusa pedidos de file://
+import shutil,threading,http.server,socketserver,functools
+shutil.copy(os.path.join(HERE,'..','local','edicao','blank.html'),os.path.join(OUT,'blank.html'))
+class _Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+_srv=socketserver.ThreadingTCPServer(('127.0.0.1',0),functools.partial(_Q,directory=OUT));_srv.daemon_threads=True
+threading.Thread(target=_srv.serve_forever,daemon=True).start()
+BASE=f'http://localhost:{_srv.server_address[1]}/';BLANK=BASE+'blank.html';APPURL=BASE+'app_bateria.html'
 B0=json.load(open(SRC))['dados']
 def hav(a,b):
     R=6371;la1,lo1,la2,lo2=map(math.radians,[a[0],a[1],b[0],b[1]]);d=math.sin((la2-la1)/2)**2+math.cos(la1)*math.cos(la2)*math.sin((lo2-lo1)/2)**2;return 2*R*math.asin(math.sqrt(d))
 # ---------- mapa simulado: estrada = linha reta × 1,3; mais lenta no sul (como o real) ----------
 def feat(nm,la,lo,uf,kind='city'):
     return {'type':'Feature','geometry':{'type':'Point','coordinates':[lo,la]},'properties':{'name':nm,'city':nm,'state':UFN.get(uf,uf),'country':'Brasil','countrycode':'BR','osm_key':'place','osm_value':kind,'type':kind}}
+# mapa "do contra" (09/12): cada cidade e cada rua têm homônimos em outros estados, que vêm ANTES do certo; às vezes a busca demora ou falha
+CONTRA=os.environ.get('MAPA','contra')=='contra'
+NET={'down':False,'n':0}
+HOMO=[('CE',-4.1,-38.45),('MG',-15.0,-42.9),('BA',-12.6,-39.1),('GO',-16.7,-49.3),('PA',-1.4,-48.5)]
+def contra_feats(q):
+    import unicodedata
+    nq=unicodedata.normalize('NFD',q.lower());nq=''.join(c for c in nq if unicodedata.category(c)!='Mn')
+    def nn(x):x=unicodedata.normalize('NFD',x.lower());return ''.join(c for c in x if unicodedata.category(c)!='Mn')
+    cities=[k for k in C if nn(k) in nq]
+    rua=re.match(r'\s*((rua|r\.|av\.?|avenida|rodovia|estrada|travessa)\s+[^,0-9]+)',q,re.I)
+    out=[]
+    if rua:
+        nm=rua.group(1).strip().title()
+        for uf,la,lo in HOMO[:3]:out.append(feat(nm,la,lo,uf,'street'))
+        for k in cities:la,lo,uf=C[k];out.append(feat(nm,la+0.012,lo+0.009,uf,'street'))
+        return out
+    for k in cities:
+        for uf,la,lo in HOMO[:3]:out.append(feat(k,la+0.3,lo+0.3,uf))
+    for k in cities:out.append(feat(k,*C[k]))
+    return out
 def mock(r):
     u=r.request.url
+    if u.startswith(BASE):return r.continue_()
+    if NET['down'] and u.startswith('http'):return r.abort()
     if 'routing.openstreetmap' in u or 'router.project-osrm' in u:
         cs=[(float(la),float(lo)) for lo,la in re.findall(r'([-\d.]+),([-\d.]+)',u.split('/driving/')[1].split('?')[0])]
         km=sum(hav(cs[i],cs[i+1]) for i in range(len(cs)-1))*1.3
@@ -32,8 +61,10 @@ def mock(r):
             k=min(C,key=lambda k:hav((la,lo),C[k][:2]));la2,lo2,uf=C[k];nm=k if hav((la,lo),(la2,lo2))<45 else 'Lugarejo'
             f=[feat(nm,la,lo,uf)]
         else:
-            q=re.search(r'[?&]q=([^&]*)',u);q=(q and urllib.parse.unquote_plus(q.group(1)).lower()) or ''
-            f=[feat(k,*C[k]) for k in C if k.lower() in q or q.split(',')[0].strip()==k.lower()]
+            q=re.search(r'[?&]q=([^&]*)',u);q0=(q and urllib.parse.unquote_plus(q.group(1))) or '';q=q0.lower()
+            NET['n']+=1
+            if CONTRA and 'photon' in u and NET['n']%9==0:return r.abort()  # às vezes o Photon falha: o app tem que ir ao Nominatim
+            f=contra_feats(q0) if CONTRA else [feat(k,*C[k]) for k in C if k.lower() in q or q.split(',')[0].strip()==k.lower()]
         if 'nominatim' in u:
             return r.fulfill(status=200,content_type='application/json',body=json.dumps([{'lat':str(x['geometry']['coordinates'][1]),'lon':str(x['geometry']['coordinates'][0]),'display_name':x['properties']['name']+', '+x['properties']['state']+', Brasil','name':x['properties']['name'],'address':{'city':x['properties']['name'],'state':x['properties']['state'],'country_code':'br'},'class':'place','type':'city'} for x in f]))
         return r.fulfill(status=200,content_type='application/json',body=json.dumps({'type':'FeatureCollection','features':f}))
@@ -49,7 +80,7 @@ class Pg:
         # relógio antes das viagens (planejamento)
         s.pg.add_init_script("{const T=new Date('2026-12-08T15:00:00-03:00').getTime(),f=Date.now,o=T-f();Date.now=()=>f()+o;const _D=Date;Date=class extends _D{constructor(...a){if(a.length)super(...a);else super(_D.now())}static now(){return _D.now()}}}")
         st=copy.deepcopy(state);st['cur']=tid
-        s.pg.goto(BLANK);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(st));s.pg.goto('file://'+APP+'#plano');s.pg.wait_for_timeout(700);s.idle()
+        s.pg.goto(BLANK);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(st));s.pg.goto(APPURL+'#plano');s.pg.wait_for_timeout(700);s.idle()
     def idle(s,ms=None):
         ms=ms or (240000 if REAL else 40000);s.pg.wait_for_timeout(350);t0=time.time()
         while (time.time()-t0)*1000<ms:
@@ -73,14 +104,14 @@ class Pg:
             s.pg.wait_for_timeout(300)
     def plano(s,di):
         s.close()
-        if s.pg.evaluate('location.hash')!='#plano':s.pg.goto('file://'+APP+'#plano');s.pg.wait_for_timeout(500)
+        if s.pg.evaluate('location.hash')!='#plano':s.pg.goto(APPURL+'#plano');s.pg.wait_for_timeout(500)
         s.pg.evaluate(f"()=>{{const b=[...document.querySelectorAll('#app [data-act=day]')][{di}];b&&b.click()}}");s.pg.wait_for_timeout(300)
     def stop(s,pid,w=400):
         l=s.pg.locator(f'#app [data-id="{pid}"][data-act=editStop]')
         if not l.count():l=s.pg.locator(f'#app .stop[data-id="{pid}"]')
         l.first.click();s.pg.wait_for_timeout(w)
     def toast(s):return s.pg.inner_text('#toast').strip() if s.pg.locator('#toast').count() else ''
-    def pick_place(s,field,name):
+    def pick_place(s,field,name,uf=None,typed=None):
         log=[];t0=time.time()
         def rq(r):
             if 'photon' in r.url or 'nominatim' in r.url:log.append(f"{round(time.time()-t0,1)}s pede {r.url.split('/')[2]}")
@@ -90,9 +121,13 @@ class Pg:
             if 'photon' in r.url or 'nominatim' in r.url:log.append(f"{round(time.time()-t0,1)}s FALHOU {r.url.split('/')[2]} {r.failure}")
         s.pg.on('request',rq);s.pg.on('response',rs);s.pg.on('requestfailed',rf)
         try:
-            s.pg.fill(field,'');s.pg.type(field,name,delay=20);s.pg.wait_for_timeout(2500 if REAL else 900)
-            for _ in range(50 if REAL else 6):
+            uf=uf or (C[name][2] if name in C else None)
+            s.pg.fill(field,'');s.pg.type(field,typed or name,delay=20);s.pg.wait_for_timeout(2500 if REAL else 900)
+            for _ in range(50 if REAL else 8):
                 g=s.pg.locator('#geoList [data-act=geoPick]')
+                if uf and g.count():  # como uma pessoa: escolhe a do estado certo, não a primeira
+                    gu=s.pg.locator(f'#geoList [data-act=geoPick]:has-text("({uf})")')
+                    if gu.count():g=gu
                 if g.count():
                     s.busca.append(f'{name}: achou em {round(time.time()-t0,1)} s');g.first.click();s.pg.wait_for_timeout(400);return True
                 s.pg.wait_for_timeout(700)
@@ -139,7 +174,9 @@ def a_destino(P,rnd,di,lo,hi,tag):
     P.plano(di);P.pg.locator(f'#app [data-act=dest][data-i="{di}"]').first.click();P.pg.wait_for_timeout(500)
     if P.pg.locator('#sheet .chips[data-name=dModo] button[data-v=seguir]').count():P.pg.locator('#sheet .chips[data-name=dModo] button[data-v=seguir]').click();P.pg.wait_for_timeout(200)
     if not P.pick_place('#sLocal',nm):raise Skip(f'mapa não achou {nm}')
-    P.ok(700);return f'{tag}: destino {d["paradas"][-1]["local"]} → {nm}'
+    P.ok(700)
+    if P.pg.locator('#dCascBox button[data-v=leva]').count():P.pg.locator('#dCascBox button[data-v=leva]').click();P.ok(700)
+    return f'{tag}: destino {d["paradas"][-1]["local"]} → {nm}'
 def a_destino_perto(P,rnd,di):return a_destino(P,rnd,di,40,140,'trocar destino (outra cidade perto)')
 def a_destino_longe(P,rnd,di):return a_destino(P,rnd,di,150,320,'trocar destino (cidade mais longe)')
 def a_apagar(P,rnd,di):
@@ -227,7 +264,7 @@ def a_ignorar(P,rnd,di):
     if not n.count():raise Skip('sem Ignorar')
     n.first.click();P.pg.wait_for_timeout(500);P.close();return 'ignorar uma sugestão'
 def cfg(P):
-    P.close();P.pg.goto('file://'+APP+'#config');P.pg.wait_for_timeout(600)
+    P.close();P.pg.goto(APPURL+'#config');P.pg.wait_for_timeout(600)
     if not P.pg.locator('#cIni').count():raise Skip('sem Dados da viagem')
 def cfg_save(P):
     P.pg.locator('#app [data-act=saveCfg]').first.click();P.pg.wait_for_timeout(700)
@@ -257,7 +294,7 @@ def a_hosp(P,rnd,di):
     if not b.count():raise Skip('sem tipo')
     b.click();P.pg.wait_for_timeout(200);P.ok(700);return f'pernoite → {v}'
 def perfil(P):
-    P.close();P.pg.goto('file://'+APP+'#perfil');P.pg.wait_for_timeout(600)
+    P.close();P.pg.goto(APPURL+'#perfil');P.pg.wait_for_timeout(600)
 def a_almoco(P,rnd,di):
     perfil(P);P.pg.fill('#pAlm','12:00');P.pg.fill('#pAlmF','13:00');P.pg.locator('#app [data-act=savePerfil]').click();P.pg.wait_for_timeout(600);return 'Perfil: almoço 12:00–13:00'
 def a_descanso(P,rnd,di):
@@ -371,4 +408,4 @@ def md(rep):
             if x.get('dia_depois'):L.append('    - dia depois: '+' | '.join(x['dia_depois']))
         L.append('')
     return '\n'.join(L)
-main()
+if __name__=="__main__":main()

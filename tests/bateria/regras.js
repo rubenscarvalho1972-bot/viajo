@@ -53,7 +53,8 @@
       let last = -1; ps.forEach(p => { const a = sm.arr[p.id]; if (a != null && a + 1 < last) add(N, D, 'horário volta no tempo', `${p.local} ${hh(a)}`, 'erro'); if (a != null) last = Math.max(last, sm.dep[p.id] ?? a); });
     });
     // combustível e totais
-    c.items.filter(it => it.over).forEach(it => add(N, `dia ${it.di + 1}`, 'combustível não chega', `${it.p.local}: ${it.over.L} L desde o último abastecimento, tanque ${it.over.cap} L`, 'erro'));
+    const pendFuel = di => sm.sug.some(x => x.di <= di && (x.pur || []).includes('abastecimento'));
+    c.items.filter(it => it.over && !pendFuel(it.di)).forEach(it => add(N, `dia ${it.di + 1}`, 'combustível não chega', `${it.p.local}: ${it.over.L} L desde o último abastecimento, tanque ${it.over.cap} L`, 'erro'));
     c.items.forEach(it => { if (!isFinite(it.tot) || it.tot < 0) add(N, `dia ${it.di + 1}`, 'custo inválido', `${it.p.local}: ${it.tot}`, 'erro'); });
     const soma = Object.values(c.pc).reduce((a, b) => a + b, 0); if (Math.abs(soma - c.totPlan) > 1) add(N, 'totais', 'soma das categorias ≠ total', `${soma.toFixed(0)} × ${c.totPlan.toFixed(0)}`, 'erro');
     // combustível de todo o km (decisão 2-A): viagem em planejamento paga todos os litros

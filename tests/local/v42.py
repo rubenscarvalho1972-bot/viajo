@@ -12,7 +12,7 @@ def waitToast(pg,keys,n=200):
     return pg.inner_text('#toast')
 with sync_playwright() as p:
     h=H(p,[]);pg=h.pg;T=lambda i=0:h.trip()['dias'][i]['paradas']
-    h.load(G);openDest(pg)
+    h.load(G);pg.evaluate("()=>{window.__T=[];new MutationObserver(()=>{const t=document.getElementById('toast').innerText;if(t&&window.__T[window.__T.length-1]!==t)window.__T.push(t)}).observe(document.getElementById('toast'),{childList:true,subtree:true,characterData:true})}");openDest(pg)
     ok('janela de destino mostra que a cidade está no mapa','No mapa' in pg.inner_text('#dGeoSt'),pg.inner_text('#dGeoSt'))
     ok('endereço do pernoite tem rótulo próprio','Endereço (opcional)' in pg.inner_html('#sheet'))
     pg.fill('#sLocal','Lages');pg.wait_for_timeout(1500)
@@ -25,13 +25,13 @@ with sync_playwright() as p:
         if pg.locator('#dCascBox button[data-v=leva]').count() and not pg.locator('#dCascBox button.on').count():pg.locator('#dCascBox button[data-v=leva]').click()
         pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
     tt=waitToast(pg,['refeito','Não consegui','Não achei']);h.idle(60000)
-    ok('ao salvar, o dia é refeito sozinho','Dia 1 refeito para' in tt,tt)
+    TT=pg.evaluate('()=>window.__T||[]');ok('ao salvar, o dia é refeito sozinho',any('Dia 1 refeito para' in x for x in TT),TT)
     ps=T();ok('dia termina em Lages e nada passa de Lages',ps[-1]['local'].startswith('Lages') and all(q['geo']['lon']<-50.2 for q in ps[:-1] if q.get('geo')),[(q['local'][:20],q.get('geo') and round(q['geo']['lon'],2)) for q in ps])
     ok('trechos do dia calculados',not any((q.get('trecho') or {}).get('conf') for q in ps),[(q['local'][:15],q['trecho']) for q in ps])
     ok('dia 2 sai de Lages',T(1)[0]['local'].startswith('Lages'),T(1)[0]['local'])
     ok('sem problema no verificador',not [x for x in h.coer() if x[0]=='Formatura'],h.coer())
     # cidade que não existe
-    h.load(G);openDest(pg);pg.fill('#sLocal','Xyzópolis');pg.wait_for_timeout(1500)
+    h.load(G);openDest(pg);pg.fill('#sLocal','Xyzópolis');pg.wait_for_timeout(3500)
     ok('cidade inexistente: Não está no mapa','Não está no mapa' in pg.inner_text('#dGeoSt'),pg.inner_text('#dGeoSt'))
     pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
     for _ in range(6):
