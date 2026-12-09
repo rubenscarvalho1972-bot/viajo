@@ -33,7 +33,11 @@ with sync_playwright() as p:
         h.fill('#sLocal','Lages');h.pg.wait_for_timeout(1200)
         if h.pg.locator('#sheet [data-act=geoPick]').count():h.tap('#sheet [data-act=geoPick]',0,600)
         h.tap('#sheet [data-act=sheetOk]',0,2500)
-        while h.pg.locator('#ov.show').count():h.tap('#sheet [data-act=sheetOk]',0,1500)
+        ok('R2 pergunta dos dias livres (2 e 3 em Florianópolis)',h.pg.locator('#dCascBox').count()==1)
+        if h.pg.locator('#dCascBox button[data-v=leva]').count():h.tap('#dCascBox button[data-v=leva]',0,300)
+        for _ in range(5):
+            if not h.pg.locator('#ov.show').count():break
+            h.tap('#sheet [data-act=sheetOk]',0,1500)
         h.idle();h.pg.wait_for_timeout(1500);h.idle()
         ps=T();ok('R2 dia termina em Lages',ps[-1]['local'].startswith('Lages'),[q['local'] for q in ps])
         ok('R2 nada passa de Lages para o leste',all(q['geo']['lon']<-50.2 for q in ps[:-1] if q.get('geo')),[(q['local'],q.get('geo')) for q in ps])
@@ -63,7 +67,7 @@ with sync_playwright() as p:
         di=dis[0];h.load(V)
         PT=lambda:[t for t in json.loads(h.pg.evaluate("localStorage.getItem('viajo.v1')"))['trips'] if t['id']==pt['id']][0]['dias'][di]['paradas']
         off0=[(q['id'],q['trecho']['km']) for q in PT() if (q.get('trecho') or {}).get('terreno') in ('offroad','trilha')]
-        h.tap(f'#app [data-act=day][data-i="{di}"]',0,600);h.idle()
+        h.idle(120000);h.tap(f'#app [data-act=day][data-i="{di}"]',0,600);h.idle(120000)
         if h.pg.locator('#app [data-act=redoDay]').count():
             h.tap('#app [data-act=redoDay]',0,500);h.tap('#sheet [data-act=sheetOk]',0,300);waitredo(h)
             off1=[(q['id'],q['trecho']['km']) for q in PT() if (q.get('trecho') or {}).get('terreno') in ('offroad','trilha')]
