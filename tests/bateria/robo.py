@@ -12,7 +12,14 @@ CHROME=os.environ.get('CHROME','/usr/bin/google-chrome' if os.path.exists('/usr/
 OUT=os.path.abspath(OUT);os.makedirs(OUT,exist_ok=True);APP=os.path.join(OUT,'app_bateria.html')
 subprocess.run([sys.executable,os.path.join(HERE,'prep.py'),SRC_APP,APP],check=True)
 RULES=open(os.path.join(HERE,'regras.js')).read();RULES=RULES[RULES.index('() =>'):].rstrip().rstrip(';')
-BLANK='file://'+os.path.abspath(os.path.join(HERE,'..','local','edicao','blank.html'))
+# o app é servido por http://localhost (como no APK, que roda em https://localhost): o Nominatim recusa pedidos de file://
+import shutil,threading,http.server,socketserver,functools
+shutil.copy(os.path.join(HERE,'..','local','edicao','blank.html'),os.path.join(OUT,'blank.html'))
+class _Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+_srv=socketserver.ThreadingTCPServer(('127.0.0.1',0),functools.partial(_Q,directory=OUT));_srv.daemon_threads=True
+threading.Thread(target=_srv.serve_forever,daemon=True).start()
+BASE=f'http://localhost:{_srv.server_address[1]}/';BLANK=BASE+'blank.html';APPURL=BASE+'app_bateria.html'
 B0=json.load(open(SRC))['dados']
 def hav(a,b):
     R=6371;la1,lo1,la2,lo2=map(math.radians,[a[0],a[1],b[0],b[1]]);d=math.sin((la2-la1)/2)**2+math.cos(la1)*math.cos(la2)*math.sin((lo2-lo1)/2)**2;return 2*R*math.asin(math.sqrt(d))
@@ -41,6 +48,7 @@ def contra_feats(q):
     return out
 def mock(r):
     u=r.request.url
+    if u.startswith(BASE):return r.continue_()
     if NET['down'] and u.startswith('http'):return r.abort()
     if 'routing.openstreetmap' in u or 'router.project-osrm' in u:
         cs=[(float(la),float(lo)) for lo,la in re.findall(r'([-\d.]+),([-\d.]+)',u.split('/driving/')[1].split('?')[0])]
@@ -72,7 +80,7 @@ class Pg:
         # relógio antes das viagens (planejamento)
         s.pg.add_init_script("{const T=new Date('2026-12-08T15:00:00-03:00').getTime(),f=Date.now,o=T-f();Date.now=()=>f()+o;const _D=Date;Date=class extends _D{constructor(...a){if(a.length)super(...a);else super(_D.now())}static now(){return _D.now()}}}")
         st=copy.deepcopy(state);st['cur']=tid
-        s.pg.goto(BLANK);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(st));s.pg.goto('file://'+APP+'#plano');s.pg.wait_for_timeout(700);s.idle()
+        s.pg.goto(BLANK);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(st));s.pg.goto(APPURL+'#plano');s.pg.wait_for_timeout(700);s.idle()
     def idle(s,ms=None):
         ms=ms or (240000 if REAL else 40000);s.pg.wait_for_timeout(350);t0=time.time()
         while (time.time()-t0)*1000<ms:
@@ -96,7 +104,7 @@ class Pg:
             s.pg.wait_for_timeout(300)
     def plano(s,di):
         s.close()
-        if s.pg.evaluate('location.hash')!='#plano':s.pg.goto('file://'+APP+'#plano');s.pg.wait_for_timeout(500)
+        if s.pg.evaluate('location.hash')!='#plano':s.pg.goto(APPURL+'#plano');s.pg.wait_for_timeout(500)
         s.pg.evaluate(f"()=>{{const b=[...document.querySelectorAll('#app [data-act=day]')][{di}];b&&b.click()}}");s.pg.wait_for_timeout(300)
     def stop(s,pid,w=400):
         l=s.pg.locator(f'#app [data-id="{pid}"][data-act=editStop]')
@@ -254,7 +262,7 @@ def a_ignorar(P,rnd,di):
     if not n.count():raise Skip('sem Ignorar')
     n.first.click();P.pg.wait_for_timeout(500);P.close();return 'ignorar uma sugestão'
 def cfg(P):
-    P.close();P.pg.goto('file://'+APP+'#config');P.pg.wait_for_timeout(600)
+    P.close();P.pg.goto(APPURL+'#config');P.pg.wait_for_timeout(600)
     if not P.pg.locator('#cIni').count():raise Skip('sem Dados da viagem')
 def cfg_save(P):
     P.pg.locator('#app [data-act=saveCfg]').first.click();P.pg.wait_for_timeout(700)
@@ -284,7 +292,7 @@ def a_hosp(P,rnd,di):
     if not b.count():raise Skip('sem tipo')
     b.click();P.pg.wait_for_timeout(200);P.ok(700);return f'pernoite → {v}'
 def perfil(P):
-    P.close();P.pg.goto('file://'+APP+'#perfil');P.pg.wait_for_timeout(600)
+    P.close();P.pg.goto(APPURL+'#perfil');P.pg.wait_for_timeout(600)
 def a_almoco(P,rnd,di):
     perfil(P);P.pg.fill('#pAlm','12:00');P.pg.fill('#pAlmF','13:00');P.pg.locator('#app [data-act=savePerfil]').click();P.pg.wait_for_timeout(600);return 'Perfil: almoço 12:00–13:00'
 def a_descanso(P,rnd,di):

@@ -314,10 +314,15 @@ let photonDown=0;
 async function geoSearchNom(q){const j=await jget('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=br&limit=8&accept-language=pt-BR&q='+encodeURIComponent(q));
   const seen=new Set();return (Array.isArray(j)?j:[]).map(x=>{const a=x.address||{},city=a.city||a.town||a.village||a.municipality||a.county||'',uf=UFS[a.state]||a.state||'';const nm=x.name&&x.name!==city?x.name+' · ':'';const label=(nm+(city||x.display_name.split(',')[0])+(uf&&uf!==city?' ('+uf+')':'')).trim();return {lat:+x.lat,lon:+x.lon,label,br:true}}).filter(x=>isFinite(x.lat)&&isFinite(x.lon)&&!seen.has(x.label)&&seen.add(x.label))}
 async function geoSearch(q,near){const c=parseCoords(q);if(c)return [c];q=String(q||'').trim();if(q.length<3)return [];
-  /* Photon falhou há pouco: vai direto ao Nominatim por 5 min (busca no Photon espera no máximo 6 s; depois vai ao Nominatim) */
-  if(Date.now()-photonDown<300000){try{return await geoSearchNom(q)}catch(e){}}
-  let j;try{j=await jget(GEO+'/api/?q='+encodeURIComponent(q)+'&limit=8'+(near?'&lat='+near.lat.toFixed(4)+'&lon='+near.lon.toFixed(4):''),6000)}catch(e){photonDown=Date.now();try{return await geoSearchNom(q)}catch(e2){throw e}}const seen=new Set();
-  return (j.features||[]).map(f=>{const co=f.geometry&&f.geometry.coordinates;if(!co||!isFinite(co[0])||!isFinite(co[1]))return null;return {lat:+co[1],lon:+co[0],label:placeLabel(f.properties||{}),br:(f.properties||{}).countrycode==='BR'}}).filter(x=>x&&x.label&&!seen.has(x.label)&&seen.add(x.label)).sort((x,y)=>(y.br?1:0)-(x.br?1:0))}
+  /* 09/12: os dois serviços públicos falham de vez em quando (Photon lento, Nominatim recusando). Não desiste de um para depender só do outro:
+     pergunta ao Photon; se em 6 s não respondeu, pergunta também ao Nominatim sem cancelar o Photon; vale a primeira resposta com resultado */
+  const pho=()=>jget(GEO+'/api/?q='+encodeURIComponent(q)+'&limit=8'+(near?'&lat='+near.lat.toFixed(4)+'&lon='+near.lon.toFixed(4):''),15000).then(j=>{const seen=new Set();
+    return (j.features||[]).map(f=>{const co=f.geometry&&f.geometry.coordinates;if(!co||!isFinite(co[0])||!isFinite(co[1]))return null;return {lat:+co[1],lon:+co[0],label:placeLabel(f.properties||{}),br:(f.properties||{}).countrycode==='BR'}}).filter(x=>x&&x.label&&!seen.has(x.label)&&seen.add(x.label)).sort((x,y)=>(y.br?1:0)-(x.br?1:0))},e=>{photonDown=Date.now();throw e});
+  const first=Date.now()-photonDown<300000?[geoSearchNom,pho]:[pho,geoSearchNom];
+  return new Promise((res,rej)=>{let left=2,got=null,err=null,done=false;const fin=r=>{if(done)return;if(r&&r.length){done=true;res(r);return}if(--left===0){done=true;got?res(got):rej(err||new Error('sem resposta do mapa'))}};
+    let second=false;const go2=()=>{if(second||done)return;second=true;run(first[1])};
+    const run=f=>{f(q).then(r=>{if(!got)got=r;fin(r);go2()},e=>{err=e;fin(null);go2()})};
+    run(first[0]);setTimeout(go2,6000)})}
 /* volta pelo mesmo caminho da ida: se um dia anterior fez o caminho inverso (b → a), usa os km e o tempo dele */
 function geoNow(t,di,p){if(p.geo)return p.geo;const d=t.dias[di];if(d&&d.paradas[0]===p){if(di===0)return (t.origem||(S.casa?'casa':'outro'))==='casa'?S.casaGeo:t.origemGeo;const pe=dayEnd(t.dias[di-1]);return pe?.geo||null}return null}
 function mirrorRoute(t,a,b,di){if(!t||di==null||!a||!b)return null;const near=(x,y)=>x&&y&&hav([+x.lat,+x.lon],[+y.lat,+y.lon])<8;const lr=hav([+a.lat,+a.lon],[+b.lat,+b.lon]);if(lr<20)return null;

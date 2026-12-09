@@ -25,9 +25,9 @@ class PP(Pg):
         s.tid=None;s.pg=b.new_page(viewport={'width':390,'height':900});s.err=[];s.busca=[];s.net={'falha':0}
         s.pg.on('pageerror',lambda e:s.err.append(str(e)[:200]))
         if not REAL:s.pg.route('**/*',mock)
-        else:s.pg.route('**/*',lambda r:r.abort() if (NET['down'] and r.request.url.startswith('http')) or 'fonts.googleapis' in r.request.url else r.continue_())
+        else:s.pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith(BASE) else (r.abort() if NET['down'] or 'fonts.googleapis' in r.request.url else r.continue_()))
         s.pg.add_init_script("{const T=new Date('2026-12-09T09:00:00-03:00').getTime(),f=Date.now,o=T-f();Date.now=()=>f()+o;const _D=Date;Date=class extends _D{constructor(...a){if(a.length)super(...a);else super(_D.now())}static now(){return _D.now()}}}")
-        s.pg.goto(BLANK);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(B));s.pg.goto('file://'+APP+'#viagens');s.pg.wait_for_timeout(700)
+        s.pg.goto(BLANK);s.pg.evaluate("x=>localStorage.setItem('viajo.v1',x)",json.dumps(B));s.pg.goto(APPURL+'#viagens');s.pg.wait_for_timeout(700)
     def T(s):
         st=json.loads(s.pg.evaluate("localStorage.getItem('viajo.v1')"));return [t for t in st['trips'] if t['id']==(s.tid or st.get('cur'))][0]
     def rules(s):
@@ -70,7 +70,7 @@ def main():
         P.pg.locator('#app [data-act=newTrip]').first.click();P.pg.wait_for_timeout(500)
         P.pg.fill('#nNome','Teste Porto Jofre');P.pg.evaluate("()=>{const f=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};f('nIni','2027-07-13');f('nFim','2027-07-24')}")
         P.ok(800);t=P.T();P.tid=t['id'];step('1. viagem criada com 12 dias',len(t['dias'])==12,len(t['dias']))
-        P.pg.goto('file://'+APP+'#plano');P.pg.wait_for_timeout(600)
+        P.pg.goto(APPURL+'#plano');P.pg.wait_for_timeout(600)
         # 2. rascunho desequilibrado: ida curta / longa / longa; permanência; volta
         ida=[('Cascavel',None),('Campo Grande',None),('Porto Jofre',None)]
         for di,(c,_) in enumerate(ida):dest(P,di,c,hotel=f'Hotel {c}' if di==0 else None,end=f'Rua Brasil, 500, {c}' if di==0 else None,label=f'2. rascunho dia {di+1} → {c}')
@@ -164,10 +164,10 @@ def main():
         P.pg.wait_for_timeout(2000);NET['down']=False;P.pg.evaluate("()=>window.dispatchEvent(new Event('online'))");P.pg.wait_for_timeout(800);P.idle()
         t=P.T();e=t['dias'][9]['paradas'][-1];step('12. mapa de volta: dia 10 recalculado (tem lugar e km)',bool(e.get('geo')) and kmdia(t)[9]>0,(e['local'],e.get('geo'),kmdia(t)[9]))
         # 13. partir: o plano trava
-        P.pg.goto('file://'+APP+'#diario');P.pg.wait_for_timeout(700);P.pg.evaluate("()=>{const b=document.querySelector('[data-act=startTrip],[data-act=start]');b&&b.click()}");P.pg.wait_for_timeout(600)
+        P.pg.goto(APPURL+'#diario');P.pg.wait_for_timeout(700);P.pg.evaluate("()=>{const b=document.querySelector('[data-act=startTrip],[data-act=start]');b&&b.click()}");P.pg.wait_for_timeout(600)
         if P.pg.locator('#rHod').count():P.pg.fill('#rHod','50000');P.ok(800)
         P.idle();t=P.T();step('13. viagem iniciada (plano travado)',t.get('status')=='andamento' and bool(t.get('lock')),(t.get('status'),bool(t.get('lock'))))
-        k1=kmdia(t);P.pg.goto('file://'+APP+'#plano');P.pg.wait_for_timeout(500)
+        k1=kmdia(t);P.pg.goto(APPURL+'#plano');P.pg.wait_for_timeout(500)
         b2=P.pg.locator('#app [data-act=dest][data-i="2"]')
         if b2.count():
             b2.first.click();P.pg.wait_for_timeout(500)
