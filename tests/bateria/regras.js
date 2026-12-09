@@ -42,7 +42,7 @@
       // dois almoços no mesmo dia
       { const L = ps.filter((p, i) => i && B.has(p, 'refeicao')).map(p => [p, sm.arr[p.id]]).filter(([p, a]) => a != null && a >= LA - 90 && a <= 16 * 60); if (L.length > 1 && L.some(([p]) => B.isEst(p) && !B.userTouched(p))) add(N, D, 'dois almoços', L.map(([p, a]) => `${p.local} ${hh(a)}`).join(', '), 'plano'); }
       // descanso: nenhum trecho dirigindo bem mais que o combinado sem pausa
-      ps.forEach((p, i) => { if (!i) return; const m = B.legMin(p.trecho), te = (p.trecho || {}).terreno || 'estrada'; if (m > REST + 45 && !ign(p.id, 'descanso') && !ign(p.id, 'abastecimento')) add(N, D, 'muito tempo sem pausa', `${ps[i - 1].local} → ${p.local}: ${Math.round(m)} min (${te}; descanso a cada ${REST} min)` + PS, 'plano'); });
+      let acc = 0, from = null; ps.forEach((p, i) => { if (!i) return; if (ps[i - 1].tipo !== 'passar') { acc = 0; from = ps[i - 1]; } acc += B.legMin(p.trecho); if (p.tipo === 'passar') return; const m = acc, te = (p.trecho || {}).terreno || 'estrada'; if (m > REST + 45 && !ign(p.id, 'descanso') && !ign(p.id, 'abastecimento')) add(N, D, 'muito tempo sem pausa', `${from.local} → ${p.local}: ${Math.round(m)} min (${te}; descanso a cada ${REST} min)` + PS, 'plano'); });
       // paradas coladas: duas sugeridas quase juntas
       ps.forEach((p, i) => { const q = ps[i + 1]; if (!i || !q || q === end || !B.isEst(p) || !B.isEst(q)) return; const g = sm.arr[q.id] - sm.dep[p.id]; if (g < 30) add(N, D, 'paradas coladas', `${p.local} sai ${hh(sm.dep[p.id])}, ${q.local} chega ${hh(sm.arr[q.id])}`, 'plano'); });
       // parada sugerida em cima da saída ou do destino
