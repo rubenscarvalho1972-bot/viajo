@@ -751,7 +751,7 @@ async function autoLegs(t){if(autoBusy||!t||t.lock||t.status!=='plano')return;if
         x.p.trecho=Object.assign({},x.p.trecho,{km:r.km,min:r.min,ok:true});delete x.p.trecho.conf;delete x.p.trecho.bad;n++}
       catch(e){autoFail[x.p.id]=Date.now();autoWhy[x.p.id]=e.lugar||/ainda não tem lugar/.test(e.message)?e.message:''}}}
   finally{autoBusy=false;calcOn(-1)}
-  if(n||bad){save();render();if(n)toast(n===1?'Trecho recalculado pelo mapa':n+' trechos recalculados pelo mapa')}}
+  if(n||bad){save();render();if(n&&ui.redoBusy==null&&!(Date.now()-(toast.at||0)<4000))toast(n===1?'Trecho recalculado pelo mapa':n+' trechos recalculados pelo mapa')}}/* aviso de rotina não cobre um aviso importante recente (ex.: "Dia 1 refeito para…") */
 /* calcula sozinho a rota até o destino quando os km estão em branco */
 async function autoRoute(t,di){const d=t.dias[di],end=dayEnd(d);if(!end)return;const i=d.paradas.indexOf(end),prev=d.paradas[i-1];if(!prev)return;
   try{const a=await ensureGeo(t,prev),b=await ensureGeo(t,end);const r=await roadRoute(a,b,di);end.trecho={km:r.km,min:r.min,terreno:end.trecho?.terreno||'estrada',ok:true};const sm=simulate(t);if(sm.arr[end.id]!=null&&end.horaAuto!==false)end.hora=clk(r15(sm.arr[end.id]));save();render();toast(r.mirror!=null?'Volta pelo mesmo caminho da ida: '+nf(r.km)+' km · '+fmin(r.min):'Rota do dia: '+nf(r.km)+' km · '+fmin(r.min))}
