@@ -267,14 +267,14 @@ def a_consumo(P,rnd,di):
 def a_inserir_dia(P,rnd,di):
     t=P.T()
     if t['dias'][di]['paradas'][-1]['tipo']!='hospedagem':raise Skip('dia sem pernoite')
-    P.plano(di);P.pg.locator(f'#app [data-act=dest][data-i="{di}"]').first.click();P.pg.wait_for_timeout(500)
+    P.plano(di);P.pg.locator(f'#app [data-act=dayMore][data-i="{di}"]').first.click();P.pg.wait_for_timeout(500)
     b=P.pg.locator('#sheet [data-act=dayIns]')
     if not b.count():P.close();raise Skip('sem botão Dia livre depois')
     b.click();P.pg.wait_for_timeout(400);P.ok(700);return f'+ dia livre depois do dia {di+1}'
 def a_tirar_dia(P,rnd,di):
     t=P.T()
     if len(t['dias'])<3:raise Skip('poucos dias')
-    k=rnd.randrange(1,len(t['dias'])-1);P.plano(k);P.pg.locator(f'#app [data-act=dest][data-i="{k}"]').first.click();P.pg.wait_for_timeout(500)
+    k=rnd.randrange(1,len(t['dias'])-1);P.plano(k);P.pg.locator(f'#app [data-act=dayMore][data-i="{k}"]').first.click();P.pg.wait_for_timeout(500)
     b=P.pg.locator('#sheet [data-act=dayDel]')
     if not b.count():P.close();raise Skip('sem botão Tirar este dia')
     b.click();P.pg.wait_for_timeout(400);P.ok(700);return f'tirar o dia {k+1} ({t["dias"][k]["paradas"][0]["local"][:20]} → {t["dias"][k]["paradas"][-1]["local"][:20]})'

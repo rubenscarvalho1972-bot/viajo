@@ -22,8 +22,8 @@ with sync_playwright() as p:
     P.pg.close()
     # 3-B: inserir e tirar dia
     P=Pg(b,B0,tid('Pantanal'));t0=P.T();n0=len(t0['dias']);f0=t0['fim']
-    P.plano(2);P.pg.locator('#app [data-act=dest][data-i="2"]').first.click();P.pg.wait_for_timeout(500)
-    ok('3-B botões na janela do Destino',P.pg.locator('#sheet [data-act=dayIns]').count()==1 and P.pg.locator('#sheet [data-act=dayDel]').count()==1)
+    P.plano(2);P.pg.locator('#app [data-act=dayMore][data-i="2"]').first.click();P.pg.wait_for_timeout(500)
+    ok('3-B botões no ⋯ do dia',P.pg.locator('#sheet [data-act=dayIns]').count()==1 and P.pg.locator('#sheet [data-act=dayDel]').count()==1)
     P.pg.locator('#sheet [data-act=dayIns]').click();P.pg.wait_for_timeout(400);ok('3-B pede confirmação','dia livre' in P.pg.inner_text('#sheet').lower());P.ok(800);P.idle()
     t1=P.T();d3=t1['dias'][3]
     ok('3-B um dia a mais',len(t1['dias'])==n0+1,len(t1['dias']));ok('3-B Fim +1',t1['fim']>f0,t1['fim'])
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     ok('3-B dia seguinte sai de lá',t1['dias'][4]['paradas'][0]['local']==t0['dias'][2]['paradas'][-1]['local'])
     ok('3-B datas em sequência',all(t1['dias'][i]['data']>t1['dias'][i-1]['data'] for i in range(1,len(t1['dias']))))
     errs=[x for x in P.rules() if x[4]=='erro' and x[2] in('número de dias ≠ datas','datas fora de sequência','saída ≠ pernoite da véspera','dia 1 fora do início')];ok('3-B regras de datas ok',not errs,errs)
-    P.plano(3);P.pg.locator('#app [data-act=dest][data-i="3"]').first.click();P.pg.wait_for_timeout(500);P.pg.locator('#sheet [data-act=dayDel]').click();P.pg.wait_for_timeout(400);P.ok(800);P.idle()
+    P.plano(3);P.pg.locator('#app [data-act=dayMore][data-i="3"]').first.click();P.pg.wait_for_timeout(500);P.pg.locator('#sheet [data-act=dayDel]').click();P.pg.wait_for_timeout(400);P.ok(800);P.idle()
     t2=P.T();ok('3-B tirar dia volta ao original',len(t2['dias'])==n0 and t2['fim']==f0,(len(t2['dias']),t2['fim']))
     ok('3-B sem erro de JavaScript',not P.err,P.err);P.pg.close()
     # 1-A: destino que afeta dias seguintes (Férias: dia 12 em Tavares, dias 13+ livres em Tavares)
