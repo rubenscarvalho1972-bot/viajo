@@ -15,6 +15,10 @@ RULES=open(os.path.join(HERE,'regras.js')).read();RULES=RULES[RULES.index('() =>
 # o app é servido por http://localhost (como no APK, que roda em https://localhost): o Nominatim recusa pedidos de file://
 import shutil,threading,http.server,socketserver,functools
 shutil.copy(os.path.join(HERE,'..','local','edicao','blank.html'),os.path.join(OUT,'blank.html'))
+# arquivos que o app carrega ao lado do index (biblioteca do PDF, logos, fontes, manual)
+for _d in ('lib','marca','fonts','manual'):
+    _s=os.path.join(os.path.dirname(os.path.abspath(SRC_APP)),_d)
+    if os.path.isdir(_s):shutil.copytree(_s,os.path.join(OUT,_d),dirs_exist_ok=True)
 class _Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
 _srv=socketserver.ThreadingTCPServer(('127.0.0.1',0),functools.partial(_Q,directory=OUT));_srv.daemon_threads=True
