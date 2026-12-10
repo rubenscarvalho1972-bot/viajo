@@ -1,7 +1,7 @@
 import json,base64,datetime as dt,math,io
 from PIL import Image
 D=json.load(open('/tmp/ux/rep/dados.json'))
-im=Image.open('/home/claude/app/marca/cne_escuro.png');im=im.resize((420,280),Image.LANCZOS);b=io.BytesIO();im.save(b,'PNG');CNE=base64.b64encode(b.getvalue()).decode()
+im=Image.open('/home/claude/app/marca/cne_claro.png');im=im.resize((420,round(420*im.size[1]/im.size[0])),Image.LANCZOS);b=io.BytesIO();im.save(b,'PNG');CNE=base64.b64encode(b.getvalue()).decode()
 def brl(v,d=2):
     s=f"{abs(v):,.{d}f}".replace(',','X').replace('.',',').replace('X','.');return ('−' if v<0 else '')+'R$ '+s
 def nf(v,d=0):return f"{v:,.{d}f}".replace(',','X').replace('.',',').replace('X','.')
