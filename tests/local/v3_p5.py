@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pidA=pg.evaluate("()=>{const t=JSON.parse(localStorage.getItem('viajo.v1')).trips[0];return t.dias[1].paradas[1].id}")
     pg.select_option('#rPid',pidA);W(100)
     ok('parada de abastecer mostra "Abasteceu aqui?"',pg.locator('#fuelIn').is_visible())
-    pg.fill('#rHod','48560');pg.fill('#rValor','150');pg.fill('#rLit','24');pg.click('[data-act=sheetOk]');W(300)
+    pg.fill('#rHod','48560');pg.fill('#rValor','150,00');pg.fill('#rLit','24');pg.click('[data-act=sheetOk]');W(300)
     rg=st()['trips'][0]['regs'][n0:]
     ok('chegada + abastecimento num formulário só',len(rg)==2 and rg[0]['tipo']=='chegada' and rg[1]['cat']=='combustivel' and rg[1]['valor']==150 and rg[1]['litros']==24 and rg[1]['hod']==48560 and rg[1].get('gps'),rg)
     # 1 dia extra
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.click('[data-act=addDay]');W();pg.click('[data-act=sheetOk]');W(300)
     t=st()['trips'][0];ok('dia extra criado depois do último',len(t.get('extras',[]))==1 and t['extras'][0]['data']=='2027-01-17',t.get('extras'))
     ok('diário vai para o dia extra','Dia 4 de 4 · extra' in pg.inner_text('#app'),pg.inner_text('#app')[:400])
-    pg.click('[data-act=reg][data-k=gasto]');W();pg.fill('#rValorG','80');pg.click('[data-act=sheetOk]');W(300)
+    pg.click('[data-act=reg][data-k=gasto]');W();pg.fill('#rValorG','80,00');pg.click('[data-act=sheetOk]');W(300)
     sel=str([x for x in st()['trips'] if x['id']==st()['cur']][0]['regs'][-1].get('dia'));ok('gasto conta no dia da data (15/01 = dia 2)',sel=='1',sel)
     pg.goto(U+'#resultado');W()
     rows=pg.locator('#app tr[data-act=dayRep]').count();ok('resultado mostra o dia extra',rows==4 and 'fora do plano' in pg.inner_text('#app'),rows)
