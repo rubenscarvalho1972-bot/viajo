@@ -1,3 +1,4 @@
+# 11/12/2026: só roda quando mandado (minutos do GitHub Actions)
 name: Bateria com mapa real
 
 # Robô que faz as mudanças do dia a dia do planejamento (tests/bateria/robo.py) com o mapa de verdade
@@ -13,10 +14,6 @@ on:
         description: 'semente'
         required: false
         default: '1'
-  push:
-    branches: [teste]
-    paths:
-      - 'www/index.html'
       - 'tests/bateria/**'
       - '.github/workflows/bateria.yml'
 

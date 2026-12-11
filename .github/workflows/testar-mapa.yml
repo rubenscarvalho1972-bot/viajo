@@ -1,3 +1,4 @@
+# 11/12/2026: só roda quando mandado (minutos do GitHub Actions)
 name: Testar com mapa real
 
 # Roda o app num navegador com o mapa de verdade (OSRM e Photon), em todas as viagens de teste,
@@ -9,12 +10,6 @@ on:
         description: 'Só uma viagem (parte do nome). Vazio = todas'
         required: false
         default: ''
-  push:
-    branches: [teste]
-    paths:
-      - 'www/index.html'
-      - 'tests/mapa/**'
-      - '.github/workflows/testar-mapa.yml'
 
 permissions:
   contents: read
