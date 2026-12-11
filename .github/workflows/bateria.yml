@@ -14,8 +14,6 @@ on:
         description: 'semente'
         required: false
         default: '1'
-      - 'tests/bateria/**'
-      - '.github/workflows/bateria.yml'
 
 permissions:
   contents: read
