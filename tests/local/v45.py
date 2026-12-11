@@ -22,14 +22,14 @@ with sync_playwright() as p:
     t['regs']=[{'id':'r1','ts':'2026-12-10T18:00','tipo':'saida','pid':ps[0]['id'],'hod':48335},{'id':'r2','ts':'2026-12-11T00:35','tipo':'chegada','pid':ps[2]['id'],'hod':48600}]
     pg,err=page(b,st,'2026-12-11T00:40:00-03:00')
     pg.locator('#app [data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(500)
-    pg.fill('#rValorG','50');pg.locator('#sheet [data-act=sheetOk]').first.click();pg.wait_for_timeout(700)
+    pg.fill('#rValorG','50,00');pg.locator('#sheet [data-act=sheetOk]').first.click();pg.wait_for_timeout(700)
     tt=[x for x in json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))['trips'] if x['id']==t['id']][0];g=[r for r in tt['regs'] if r['tipo']=='gasto']
     ok('noturna: gasto das 00:40 conta no dia 1 (não no dia livre)',g and g[-1].get('dia')==0,g)
     ok('noturna: sem erro de JavaScript',not err,err);pg.close()
     # 2. dia livre: Diário não manda "começar o dia 4" hoje
     t['regs'].append({'id':'r3','ts':'2026-12-11T04:40','tipo':'chegada','pid':ps[-1]['id'],'hod':48885})
     pg,err=page(b,st,'2026-12-11T09:00:00-03:00');tx=pg.inner_text('#app')
-    ok('dia livre: cartão mostra o próximo dia na estrada com a data','Próximo dia na estrada' in tx and '13/12' in tx,tx[:900].replace(chr(10),' | '))
+    ok('dia livre: Sua viagem mostra o próximo dia na estrada com a data (0.9.46)','Sua viagem' in tx.title() or 'SUA VIAGEM' in tx.upper() and 'dom 13/12' in tx and pg.locator('[data-act=regNext]:visible').count()==0 and 'Encerrar o dia 1' in tx,tx[:900].replace(chr(10),' | '))
     ok('dia livre: não diz "Agora · Dia 4"','Agora · Dia 4' not in tx,tx[:400]);pg.close()
     # 3. abrir o app de novo não recalcula nada
     st=copy.deepcopy(B0);st['cur']=tid('Pantanal');pg,err=page(b,st,'2026-12-09T09:00:00-03:00');pg.wait_for_timeout(14000);pg.reload();pg.wait_for_timeout(12000)  # 1ª abertura assenta as paradas sugeridas
