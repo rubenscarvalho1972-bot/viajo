@@ -60,6 +60,13 @@ with sync_playwright() as p:
     if pg.locator('#rPl').count():
         pg.evaluate("""()=>{for(const [i,v] of [['rPl','6,49'],['rLit','10']]){const e=document.getElementById(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}}""");pg.wait_for_timeout(200)
         ok('combustível: total calculado 64,90',pg.input_value('#rValor')=='64,90',pg.input_value('#rValor'))
-    ok('sem erro JS',not(err or err2 or err3),(err,err2,err3));pg.close()
+    pg.close()
+    # domingo depois do Saí: próxima parada é sugerida (sem endereço); o Navegar continua, até a próxima parada de verdade (0.9.47)
+    st4=copy.deepcopy(st);t4=[x for x in st4['trips'] if x['id']==t['id']][0];p4=t4['dias'][3]['paradas']
+    t4['regs'].append({'id':'s4','ts':'2026-12-13T07:50','tipo':'saida','pid':p4[0]['id'],'hod':1543,'start':True,'dia':3})
+    pg,err4=page(b,st4,'2026-12-13T07:55:00-03:00');nv=pg.locator('a.btn:has-text("Navegar até")')
+    ok('depois do Saí: botão Navegar visível',nv.count()==1 and nv.first.is_visible(),pg.locator('#app').inner_text()[:300])
+    ok('depois do Saí: Navegar vai até Casa (a sugerida não tem endereço)',nv.count()==1 and 'Casa' in nv.first.inner_text())
+    ok('sem erro JS',not(err or err2 or err3 or err4),(err,err2,err3,err4));pg.close()
     b.close()
 print('\n%d/%d'%(sum(1 for _,c in R if c),len(R)))
