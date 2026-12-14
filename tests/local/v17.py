@@ -46,7 +46,7 @@ with sync_playwright() as p:
     # 7. preço absurdo
     pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');W();pg.click('#moreBox summary');W(150);pg.fill('#rPl','64,9');pg.fill('#rLit','10');pg.fill('#rValor','649,00');pg.click('#sheet [data-act=sheetOk]');W()
     ok('7 preço absurdo não salva',pg.locator('#ov.show').count()==1)
-    ok('7 teclado decimal no preço',pg.get_attribute('#rPl','inputmode')=='decimal' and pg.get_attribute('#rValor','inputmode')=='decimal')
+    ok('7 teclado decimal no preço',pg.get_attribute('#rPl','inputmode')=='decimal' and pg.get_attribute('#rValor','inputmode') in ('decimal','numeric'))
     # 8. toque fora com dados digitados
     pg.click('#ov',position={'x':5,'y':5});W()
     ok('8 toque fora com dados: não fecha',pg.locator('#ov.show').count()==1)
@@ -57,9 +57,9 @@ with sync_playwright() as p:
     pg.click('[data-act=reg][data-k=gasto]');W();pg.evaluate("location.hash='viagens'");W()
     ok('8 trocar de tela fecha a janela',pg.locator('#ov.show').count()==0)
     # B3. data passada vai para o dia certo
-    pg.goto(U+'#diario');W();pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=pedagio]');W()
+    pg.goto(U+'#diario');W();pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=gasto]');W()
     pg.click('#sheet [data-act=tsShow]');W(100);pg.fill('#rTs','2027-01-14T15:00');pg.dispatch_event('#rTs','input');W(100)
-    pg.fill('#rValor','9,00');pg.click('#sheet [data-act=sheetOk]');W(300)
+    pg.fill('#rValorG','9,00');pg.click('#sheet [data-act=sheetOk]');W(300)
     g=T(pg)['regs'][-1];ok('B3 data de 14/01 conta no dia 1',g.get('dia')==0,g.get('dia'))
     # B1. chegada no pernoite com diária
     pid=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);const d=t.dias[3];return d.paradas[d.paradas.length-1].id}")

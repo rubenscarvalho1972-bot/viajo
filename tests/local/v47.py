@@ -17,6 +17,7 @@ with sync_playwright() as p:
     ok('PDF gerado com várias páginas',np_>=4,np_)
     for k in ['VIAJÔ','Formatura','Resumo','Por categoria','Gasto acumulado','Dia a dia','Detalhe de cada dia','Por trecho','Horários nas paradas','Paradas não planejadas','Acerto','Quem paga a quem','Registros do Diário','Powered by Carvalhos na Estrada','youtube.com/@carvalhosnaestrada',f'pág. 1/{np_}']:
         ok('PDF tem "'+k+'"',k in tx)
+    ok('PDF: página Ritmo de viagem com km/h por trecho','Ritmo de viagem' in tx and 'Mais rápido' in tx and 'km/h' in tx)
     ok('PDF: total real e previsto','R$ 2.003' in tx and 'R$ 1.681' in tx)
     ok('PDF: horários do dia 1 (Gringo, Curitibanos, pernoite) com previsto e real',all(x in tx for x in ['21:12','21:20','00:45','00:35','04:30','04:40']))
     imgs=subprocess.run(['pdfimages','-list','/tmp/v47/r.pdf'],capture_output=True,text=True).stdout
