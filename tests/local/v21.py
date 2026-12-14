@@ -25,7 +25,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>{const b=[...document.querySelectorAll('[data-act=day]')][0];b.click()}");W()
     pg.click('[data-act=destMode][data-m=seguir]');W(400)
     pg.fill('#sLocal','Gramado (RS)');pg.fill('#sKm','115');pg.fill('#sMin','2:00');pg.click('#sheet [data-act=sheetOk]');W(500)
-    ok('saída sem hora mostra --:-- e uma pendência só',pg.locator('.stop .t').first.inner_text()=='--:--' and pg.inner_text('#app').count('horário de saída')==1,pg.locator('.stop .t').first.inner_text())
+    ok('saída sem hora mostra 08:00 sugerida e uma pendência só',pg.locator('.stop .t').first.inner_text().startswith('08:00') and 'sugerida' in pg.locator('.stop .t').first.inner_text() and pg.inner_text('#app').count('horário de saída')==1,pg.locator('.stop .t').first.inner_text())
     ok('cartão contínuo, sem botão Próximo dia (as abas fazem isso)',pg.locator('.daycard').count()==1 and pg.locator('.daycard [data-act=day][data-i="1"]').count()==0)
     # parada no meio divide os km
     pg.locator('.daycard [data-act=addStop]').click();W()

@@ -54,7 +54,7 @@ with sync_playwright() as p:
     pg,err=page(b,st,'2026-12-01T10:00:00-03:00','#checklist')
     pg.locator('[data-act=ckUseModel]').click();pg.wait_for_timeout(400);pg.locator(OKB).first.click();pg.wait_for_timeout(600)
     ck=trip(pg,t['id'])['ck'];its={i['t']:i for g in ck['grupos'] for i in g['itens']}
-    ok('usar minha checklist: lista trocada',set(its)=={'Remédios','Drone'},its);ok('usar minha checklist: "Remédios" continua marcado',its.get('Remédios',{}).get('ok') is True);ERR+=err;pg.close()
+    gn=[g['nome'] for g in ck['grupos']];ok('usar minha checklist: lista trocada e o grupo só da viagem fica',gn==['Minha','Velha'] and 'Drone' in its,gn);ok('usar minha checklist: "Remédios" continua marcado',its.get('Remédios',{}).get('ok') is True);ERR+=err;pg.close()
     # 6. ritmo automático: viagem concluída 15% mais rápida que o mapa
     st,t=base();t2=copy.deepcopy(t);t2['id']='done1';t2['nome']='Concluída';t2['status']='concluida';ps=t2['dias'][0]['paradas'];rg=[];tm=18*60
     import datetime as dt
