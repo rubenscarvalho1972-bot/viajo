@@ -27,6 +27,10 @@ with sync_playwright() as p:
     pg.click('#sheet [data-act=sheetOk]');W(500)
     S=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1'))");t=[x for x in S['trips'] if x['id']==S['cur']][0];e=t['dias'][1]['paradas'][-1]
     ok('dia livre salvo com o mesmo hotel',(e.get('hosp') or {}).get('nome')=='Pousada Teste',e)
+    pg.goto(U+'#plano');W();pg.evaluate("()=>{const b=[...document.querySelectorAll('[data-act=day]')][2];b.click()}");W()
+    pg.click('[data-act=destMode][data-m=seguir]');W(500)
+    ok('cidade nova não herda o hotel da noite anterior',pg.input_value('#hNome')=='' and 'Pousada Teste' not in pg.inner_text('#sheet'),pg.input_value('#hNome'))
+    pg.click('#sheet [data-act=close]');W()
     pg.goto(U+'#diario');W();tx=pg.inner_text('#app')
     ok('Diário antes de iniciar explica a PARADA','toque em Iniciar viagem' in tx and 'PARADA' in tx,tx[:300])
     ok('sem erros',not errs,errs)
