@@ -19,7 +19,7 @@ with sync_playwright() as p:
     pg.click('[data-act=backup]');W()
     with pg.expect_download() as dl:pg.click('#sheet [data-act=bkSave]')
     f=dl.value;path=f.path();txt=open(path,encoding='utf-8').read();j=json.loads(txt)
-    ok('arquivo de backup .json com cabeçalho',f.suggested_filename.startswith('viajo-backup-') and f.suggested_filename.endswith('.json') and j['app']=='Viajô' and j['versao']=='0.9.48' and j['viagens']==1,f.suggested_filename)
+    ok('arquivo de backup .json com cabeçalho',f.suggested_filename.startswith('viajo-backup-') and f.suggested_filename.endswith('.json') and j['app']=='Viajô' and j['versao']=='0.9.49' and j['viagens']==1,f.suggested_filename)
     ok('backup sem cache de rotas','rcache' not in j['dados'])
     pg.click('[data-act=close]');W()
     # apagar tudo e restaurar pelo arquivo

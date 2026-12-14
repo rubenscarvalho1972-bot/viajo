@@ -24,7 +24,7 @@ with sync_playwright() as p:
     ok('gasto: local e observação em Mais detalhes',not pg.is_visible('#rLocal') and not pg.is_visible('#rNota') and pg.is_visible('#rValorG'))
     pg.click('#sheet [data-act=tsShow]');W(100);pg.fill('#rTs','2027-01-14T20:00');pg.fill('#rValorG','33,00');pg.click('#sheet [data-act=sheetOk]');W()
     ok('gasto de ontem vai para o dia de ontem',cur()['regs'][-1].get('dia')==0,cur()['regs'][-1])
-    pg.click('[data-act=reg][data-k=abastecer]');W()
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');W()
     ok('abastecer: hodômetro à vista',pg.is_visible('#rHod') and pg.is_visible('#rValor') and pg.is_visible('#rLit'))
     ok('tanque cheio como caixa de marcar',pg.evaluate("getComputedStyle(document.querySelector('.chips[data-name=rCheio] button'),'::before').content")!='none')
     pg.click('#sheet [data-act=close]');W()

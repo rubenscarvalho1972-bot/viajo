@@ -8,14 +8,14 @@ with sync_playwright() as p:
     pg.route('**/*',lambda r:r.abort() if r.request.url.startswith('http') else r.continue_())
     U='file:///tmp/test.html';pg.goto(U)
     pg.evaluate("s=>localStorage.setItem('viajo.v1',s)",F['exemplo_andamento']);pg.goto(U+'#diario');pg.reload();pg.wait_for_timeout(500)
-    pg.click('[data-act=reg][data-k=abastecer]');pg.wait_for_timeout(400)
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');pg.wait_for_timeout(400)
     pg.type('#rValor','319,95');pg.type('#rLit','50');pg.wait_for_timeout(100)
     ok('total ÷ litros = preço (calculado e mostrado)',pg.input_value('#rPl')=='6,399' and 'R$ 6,40 por litro' in pg.inner_text('#plTxt'),(pg.input_value('#rPl'),pg.inner_text('#plTxt')))
     ok('hodômetro à vista e preço em Mais detalhes',pg.is_visible('#rHod') and not pg.is_visible('#rPl'))
     pg.fill('#rValor','');pg.fill('#rLit','');pg.evaluate("ui.fo=[]") if False else None
     b2=pg.evaluate("()=>1")
     # novo: total e preço -> litros
-    pg.click('#sheet [data-act=close]');pg.wait_for_timeout(300);pg.click('[data-act=reg][data-k=abastecer]');pg.wait_for_timeout(400)
+    pg.click('#sheet [data-act=close]');pg.wait_for_timeout(300);pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');pg.wait_for_timeout(400)
     pg.click('#moreBox summary');pg.wait_for_timeout(150);pg.type('#rValor','300');pg.type('#rPl','6');pg.wait_for_timeout(100)
     ok('total ÷ preço = litros',pg.input_value('#rLit')=='50,00',pg.input_value('#rLit'))
     pg.fill('#rHod','48700');pg.click('#sheet [data-act=rCheio] , #sheet .chips[data-name=rCheio] button');pg.wait_for_timeout(100)

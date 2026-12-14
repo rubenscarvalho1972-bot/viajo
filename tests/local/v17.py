@@ -33,18 +33,18 @@ with sync_playwright() as p:
     ok('2 telas abrem com o dia extra',not errs and 'Esta tela deu erro' not in pg.inner_text('#app'),errs)
     # 3. galões
     pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);t.galoes=40;t.lock.prm.galoes=40}");pg.goto(U+'#diario');W()
-    pg.click('[data-act=reg][data-k=abastecer]');W()
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');W()
     ok('3 chip dos galões',pg.locator('.chips[data-name=rGalao] button').count()==1)
     pg.click('.chips[data-name=rGalao] button');W(150)
     ok('3 dos galões esconde preço e total',not pg.is_visible('#rPl') and not pg.is_visible('#rValor'))
     pg.fill('#rLit','20');pg.click('#sheet [data-act=sheetOk]');W()
     g=T(pg)['regs'][-1];ok('3 abastecimento dos galões salvo sem valor',g.get('galao') and g.get('valor')==0 and g.get('litros')==20,g)
-    pg.click('[data-act=reg][data-k=abastecer]');W();pg.click('#moreBox summary');W(150);pg.fill('#rPl','6.49');pg.fill('#rLit','80');pg.fill('#rValor','519,20');pg.fill('#rGalL','40');pg.click('#sheet [data-act=sheetOk]');W()
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');W();pg.click('#moreBox summary');W(150);pg.fill('#rPl','6.49');pg.fill('#rLit','80');pg.fill('#rValor','519,20');pg.fill('#rGalL','40');pg.click('#sheet [data-act=sheetOk]');W()
     g=T(pg)['regs'][-1];ok('7 preço com ponto vira 6,49 e galL guardado',abs(g.get('preco',0)-6.49)<1e-9 and g.get('galL')==40,g)
     v=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);t.regs=t.regs.filter(r=>!(r.tipo==='gasto'&&r.cat==='combustivel'));t.regs.push({id:'a',tipo:'gasto',cat:'combustivel',valor:600,litros:90,galL:40,hod:1000,ts:'2027-01-16T08:00'});t.regs.push({id:'b',tipo:'gasto',cat:'combustivel',valor:0,litros:40,galao:true,hod:1300,ts:'2027-01-16T12:00',cheio:false});t.regs.push({id:'c',tipo:'gasto',cat:'combustivel',valor:300,litros:40,hod:1800,ts:'2027-01-16T18:00'});const c=__V.calc(t);t.regs=t.regs.filter(r=>!['a','b','c'].includes(r.id));return [c.consReal,c.litReal]}")
     ok('3 consumo: 800 km / (40 galão + 40 posto) = 10 km/l; comprados 130 L',abs(v[0]-10)<0.01 and abs(v[1]-130)<0.01,v)
     # 7. preço absurdo
-    pg.click('[data-act=reg][data-k=abastecer]');W();pg.click('#moreBox summary');W(150);pg.fill('#rPl','64,9');pg.fill('#rLit','10');pg.fill('#rValor','649,00');pg.click('#sheet [data-act=sheetOk]');W()
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');W();pg.click('#moreBox summary');W(150);pg.fill('#rPl','64,9');pg.fill('#rLit','10');pg.fill('#rValor','649,00');pg.click('#sheet [data-act=sheetOk]');W()
     ok('7 preço absurdo não salva',pg.locator('#ov.show').count()==1)
     ok('7 teclado decimal no preço',pg.get_attribute('#rPl','inputmode')=='decimal' and pg.get_attribute('#rValor','inputmode')=='decimal')
     # 8. toque fora com dados digitados
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     pg.click('[data-act=reg][data-k=gasto]');W();pg.evaluate("location.hash='viagens'");W()
     ok('8 trocar de tela fecha a janela',pg.locator('#ov.show').count()==0)
     # B3. data passada vai para o dia certo
-    pg.goto(U+'#diario');W();pg.click('[data-act=reg][data-k=pedagio]');W()
+    pg.goto(U+'#diario');W();pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=pedagio]');W()
     pg.click('#sheet [data-act=tsShow]');W(100);pg.fill('#rTs','2027-01-14T15:00');pg.dispatch_event('#rTs','input');W(100)
     pg.fill('#rValor','9,00');pg.click('#sheet [data-act=sheetOk]');W(300)
     g=T(pg)['regs'][-1];ok('B3 data de 14/01 conta no dia 1',g.get('dia')==0,g.get('dia'))
