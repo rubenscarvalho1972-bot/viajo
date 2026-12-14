@@ -23,6 +23,9 @@ with sync_playwright() as p:
     ok('real do dia 1 conta o combustível rodado, mesmo pago no dia 2 (400 km ÷ 10 × R$ 7)',near(v['real'][0],280),v)
     ok('real do dia 2 idem (não leva os R$ 350 da bomba inteiros)',near(v['real'][1],280),v)
     ok('total real da viagem continua o valor pago na bomba',near(v['totReal'],350),v)
+    pg.evaluate("()=>{__V.render()}");pg.goto('file:///tmp/test.html#resultado');pg.wait_for_timeout(600);tx=pg.inner_text('#app')
+    ok('Resultado: linha que fecha a conta (pago na bomba − rodado: 350 − 560 = −210)','pago na bomba − rodado nos dias' in tx and '−210' in tx,tx[:900])
+    ok('Resultado: explica o combustível pelo km rodado','pelo km rodado' in tx)
     ok('sem erros',not errs,errs)
     b.close()
 for n,c,x in R:
