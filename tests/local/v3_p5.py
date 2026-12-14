@@ -15,7 +15,7 @@ with sync_playwright() as p:
     # GPS automático ligado
     pg.goto(U+'#perfil');W();pg.click('.chips[data-name=pGps] button[data-v="1"]');W(600);ok('GPS automático ligado',st().get('gpsAuto') is True)
     pg.goto(U+'#diario');W()
-    pg.click('[data-act=reg][data-k=chegada]');W()
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=chegada]');W()
     pid=pg.evaluate("()=>{const t=JSON.parse(localStorage.getItem('viajo.v1')).trips[0];return t.dias[2].paradas[0].id}")
     pg.select_option('#rPid',pid);W(100)
     ok('início do dia: hodômetro em destaque',pg.locator('#hodTip').is_visible())
@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.click('[data-act=close]');W()
     # chegada em parada de abastecimento: usar viagem nova simples
     n0=len(st()['trips'][0]['regs'])
-    pg.click('[data-act=reg][data-k=chegada]');W(2500)
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=chegada]');W(2500)
     ok('GPS automático marca sozinho ao abrir',('Florianópolis' in pg.inner_text('#gpsMsg')),pg.inner_text('#gpsMsg'))
     # escolher Mafra? (abastecimento, dia 2) - pid
     pidA=pg.evaluate("()=>{const t=JSON.parse(localStorage.getItem('viajo.v1')).trips[0];return t.dias[1].paradas[1].id}")

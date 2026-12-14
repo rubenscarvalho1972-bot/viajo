@@ -22,7 +22,12 @@ with sync_playwright() as p:
     ok('"Gasto sem parada" à vista',pg.locator('#app [data-act=reg][data-k=gasto]:visible').count()==1)
     # 1. parada fora do plano com 3 coisas
     pg.locator('[data-act=parada]').click();pg.wait_for_timeout(600)
-    pg.locator('#sheet .chips[data-name=pOnde] button[data-v=outro]').click();pg.fill('#rLocal','Posto Graal');pg.fill('#rHod','1050')
+    pg.locator('#sheet .chips[data-name=pOnde] button[data-v=outro]').click()
+    ok('Outro lugar: desmarca o que veio da planejada',pg.locator('#sheet .chips[data-name=pAct] button.on').count()==0)
+    pg.locator(OKB).click();pg.wait_for_timeout(400);ok('Outro lugar sem nome não salva',pg.locator('#ov.show').count()==1 and not [r for r in trip(pg,t['id'])['regs'] if r['tipo']=='extra'])
+    pg.fill('#rLocal','Posto Graal');pg.locator('#sheet .chips[data-name=pAct] button[data-v=abastecimento]').click();pg.locator('#pV_abastecimento').press_sequentially('28000');pg.locator(OKB).click();pg.wait_for_timeout(400)
+    ok('Abastecer sem litros não salva',pg.locator('#ov.show').count()==1 and not [r for r in trip(pg,t['id'])['regs'] if r['tipo']=='extra'])
+    pg.evaluate("document.getElementById('pV_abastecimento').value=''");pg.locator('#sheet .chips[data-name=pAct] button[data-v=abastecimento]').click();pg.fill('#rHod','1050')
     for k in ['abastecimento','refeicao','descanso']:
         b_=pg.locator(f'#sheet .chips[data-name=pAct] button[data-v={k}]')
         if 'on' not in (b_.get_attribute('class') or ''):b_.click()

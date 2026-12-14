@@ -56,7 +56,7 @@ with sync_playwright() as p:
     ok('domingo: km mostrado é até o mesmo lugar do Navegar',('Até '+nav) in tx,(nav,tx[:400]))
     ok('domingo: dia 4 HOJE e aberto',pg.locator('details.dday[open]').count()==1 and pg.locator('details.dday[open] .dhj').count()==1)
     # combustível: centavos no total e conta automática
-    pg.locator('[data-act=reg][data-k=abastecer]').first.click();pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.locator('[data-act=reg][data-k=abastecer]').first.click();pg.wait_for_timeout(500)
     if pg.locator('#rPl').count():
         pg.evaluate("""()=>{for(const [i,v] of [['rPl','6,49'],['rLit','10']]){const e=document.getElementById(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}}""");pg.wait_for_timeout(200)
         ok('combustível: total calculado 64,90',pg.input_value('#rValor')=='64,90',pg.input_value('#rValor'))
