@@ -45,7 +45,7 @@ with sync_playwright() as p:
     st2=copy.deepcopy(st);t2=[x for x in st2['trips'] if x['id']==t['id']][0];t2['regs']=t2['regs'][:1];p2=t2['dias'][0]['paradas'][1];p2['custoAuto']=True
     pg,err=page(b,st2,'2026-12-10T21:25:00-03:00','#diario')
     pg.evaluate("p=>{const b=document.createElement('button');b.dataset.act='regNext';b.dataset.k='chegada';b.dataset.pid=p;b.id='xx';document.getElementById('app').appendChild(b)}",p2['id']);pg.click('#xx');pg.wait_for_timeout(600)
-    ok('Cheguei na refeição: "Qual refeição" com Jantar marcado',pg.locator('#sheet .chips[data-name=rRef] button.on').inner_text().strip()=='Jantar')
+    ok('Cheguei na refeição: "Qual refeição" com Almoço / Janta marcado',pg.locator('#sheet .chips[data-name=rRef] button.on').inner_text().strip()=='Almoço / Janta')
     pg.locator('#sheet .chips[data-name=rRef] button[data-v=lanche]').click();pg.locator('#rHod').fill('1131');pg.locator(OKB).first.click();pg.wait_for_timeout(800)
     q=[x for d in trip(pg,t['id'])['dias'] for x in d['paradas'] if x['id']==p2['id']][0];ok('Cheguei: refeição virou lanche no plano',q.get('ref')=='lanche',q);ERR+=err;pg.close()
     # 5. usar minha checklist (mantém o que estava marcado)
