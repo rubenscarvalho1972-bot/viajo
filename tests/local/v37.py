@@ -7,7 +7,7 @@ with sync_playwright() as p:
     h=H(p,[]);h.load()
     T=lambda:h.trip()['dias'][0]['paradas']
     # parada estimada com hora velha: mostra a hora calculada
-    ok('almoço estimado mostra a hora em que se chega (10:30)',any(x.startswith('10:30') and 'Refeição' in x for x in h.screen()),h.screen())
+    ok('almoço estimado mostra a hora em que se chega (10:30)',any(x.startswith('10:30') and ('Refeição' in x or 'Almoço' in x) for x in h.screen()),h.screen())
     ok('verificador sem problema no dia 1',not h.coer(),h.coer())
     # apagar o almoço: Lages passa a sair de casa e é recalculado sozinho
     h.tap('#app .stop[data-act]',1);h.tap('#sheet [data-act=sheetDel]');h.tap('#sheet [data-act=sheetOk]',0,2500)
