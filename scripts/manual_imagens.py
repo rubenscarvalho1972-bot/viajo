@@ -76,7 +76,7 @@ with sync_playwright() as p:
     shot(pg, 'm3_pernoite', ["T('#hospDet summary',/Hotel/)", "T('#sheet button,#sheet .chip',/^\\s*Hotel\\s*$/).parentElement", "T('label,button',/Café da manhã incluso/)", "T('label,button',/Abastecer ao chegar/)", "document.querySelector('#hValor')", "document.querySelector('#hJan')", "document.querySelector('#hTot')"], 444, 992, sheet=True)
     # 4 Na estrada: Diário
     pg.goto(U); put(pg, AND, 'diario')
-    shot(pg, 'm4_diario', ["T('a,button,[data-act]',/Cheguei em/)", "document.querySelector('[data-act=reg][data-k=abastecer]').parentElement", "T('a,button,[data-act]',/Outra parada/)", "document.querySelector('[data-act=fech]')", "document.querySelector('[data-act=editReg]')"], 0, 920)
+    shot(pg, 'm4_diario', ["document.querySelector('[data-act=parada],[data-act=paradaSai]')", "document.querySelector('#app [data-act=reg][data-k=gasto]')", "document.querySelector('details.dmore summary')", "document.querySelector('[data-act=fech]')", "document.querySelector('details.dday summary')"], 0, 920)
     # 5 Resultado
     go(pg, 'resultado')
     shot(pg, 'm5_resultado', ["T('button,a,[data-act]',/Acerto/)", "T('.card',/Gasto real/)", "T('div',/^\\s*Km\\s*548/).parentElement", "T('.card',/DIA A DIA|Dia a dia/i)", "T('details summary,summary',/gráfico/i)"], 0, 860)
