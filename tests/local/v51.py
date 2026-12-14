@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.evaluate("p=>{const b=document.createElement('button');b.dataset.act='regNext';b.dataset.k='chegada';b.dataset.pid=p;b.id='xx';document.getElementById('app').appendChild(b)}",p2['id']);pg.click('#xx');pg.wait_for_timeout(600)
     ok('Cheguei na refeição: "Qual refeição" com Almoço / Janta marcado',pg.locator('#sheet .chips[data-name=rRef] button.on').inner_text().strip()=='Almoço / Janta')
     pg.locator('#sheet .chips[data-name=rRef] button[data-v=lanche]').click();pg.locator('#rHod').fill('1131');pg.locator(OKB).first.click();pg.wait_for_timeout(800)
-    q=[x for d in trip(pg,t['id'])['dias'] for x in d['paradas'] if x['id']==p2['id']][0];ok('Cheguei: refeição virou lanche no plano',q.get('ref')=='lanche',q);ERR+=err;pg.close()
+    q=[x for d in trip(pg,t['id'])['dias'] for x in d['paradas'] if x['id']==p2['id']][0];ok('Cheguei: plano travado não muda a refeição prevista (decisão 14/12)',q.get('ref')!='lanche',q);ERR+=err;pg.close()
     # 5. usar minha checklist (mantém o que estava marcado)
     st,t=base();st['ckModel']=[{'id':'m1','nome':'Minha','itens':[{'id':'i1','t':'Remédios'},{'id':'i2','t':'Drone'}]}]
     t['ck']={'grupos':[{'id':'g1','nome':'Velha','itens':[{'id':'x1','t':'Remédios','ok':True},{'id':'x2','t':'Barraca','ok':False}]}]}
