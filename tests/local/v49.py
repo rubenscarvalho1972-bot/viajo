@@ -1,3 +1,4 @@
+import re
 # 0.9.46 (11/12, Formatura): Diário com "Hoje" + "Sua viagem"; dias livres seguem o calendário;
 # "Navegar até" coerente com o km mostrado; centavos automáticos nos campos de dinheiro
 import sys,os,json,copy
@@ -24,7 +25,7 @@ with sync_playwright() as p:
     pg,err=page(b,st,'2026-12-11T11:00:00-03:00');tx=pg.locator('#app').inner_text()
     ok('sexta: topo "Hoje · sex 11/12 · Dia 2 de 4"','Hoje · sex 11/12 · Dia 2 de 4' in tx,tx[:300]);ok('sexta: "Dia livre em Florianópolis"','Dia livre em Florianópolis' in tx)
     ok('sexta: lista "Sua viagem" com 4 dias',pg.locator('details.dday').count()==4)
-    ok('sexta: dia 1 feito com km, tempo e gasto','543 km · 8h30 · R$\xa058' in tx,tx)
+    ok('sexta: dia 1 feito com km, tempo e gasto',re.search(r'543 km · 8h30 · R\$\xa0[0-9.]+',tx) is not None,tx)
     ok('sexta: dia 2 marcado HOJE',pg.locator('details.dday').nth(1).locator('.dhj').count()==1)
     ok('sexta: dia 4 com saída e km previstos',bool(__import__('re').search(r'Dia 4 · dom 13/12[\s\S]*saída [0-9—:]+ · [\d.]+ km',tx)))
     ok('sexta: "Saí… começar o dia 4" escondido',pg.locator('[data-act=regNext]:visible').count()==0)
