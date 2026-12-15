@@ -46,7 +46,7 @@ with sync_playwright() as p:
     # 7. preço absurdo
     pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');W();pg.click('#moreBox summary');W(150);pg.fill('#rPl','64,9');pg.fill('#rLit','10');pg.fill('#rValor','649,00');pg.click('#sheet [data-act=sheetOk]');W()
     ok('7 preço absurdo não salva',pg.locator('#ov.show').count()==1)
-    ok('7 teclado decimal no preço',pg.get_attribute('#rPl','inputmode')=='decimal' and pg.get_attribute('#rValor','inputmode') in ('decimal','numeric'))
+    ok('7 centavos automáticos no preço (15/12)',pg.get_attribute('#rPl','inputmode')=='numeric' and pg.get_attribute('#rValor','inputmode') in ('decimal','numeric'))
     # 8. toque fora com dados digitados
     pg.click('#ov',position={'x':5,'y':5});W()
     ok('8 toque fora com dados: não fecha',pg.locator('#ov.show').count()==1)
@@ -65,7 +65,7 @@ with sync_playwright() as p:
     pid=pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);const d=t.dias[3];return d.paradas[d.paradas.length-1].id}")
     pg.evaluate(f"()=>{{const a=document.createElement('button');a.dataset.act='regNext';a.dataset.k='chegada';a.dataset.pid='{pid}';a.id='fake';document.querySelector('#app').appendChild(a)}}");pg.click('#fake');W()
     ok('B1 pergunta da hospedagem',pg.locator('#hospIn').count()==1 and pg.is_visible('#whoBox'))
-    pg.fill('#rHod','49500');pg.fill('#rHosp','320');pg.click('#sheet [data-act=sheetOk]');W()
+    pg.fill('#rHod','49500');pg.type('#rHosp','32000');pg.click('#sheet [data-act=sheetOk]');W()
     g=T(pg)['regs'][-1];ok('B1 hospedagem registrada junto',g.get('cat')=='hospedagem' and g.get('valor')==320 and g.get('dia')==3,g)
     ok('sem erros JS',not errs,errs)
     # 5. dados danificados
