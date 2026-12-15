@@ -73,7 +73,7 @@ with sync_playwright() as p:
     shot(pg, 'm2_plano', ["T('.hbtn,button,a',/^\\s*Roteiro/)", "document.querySelector('[data-act=falta]')", "document.querySelector('.days')", "document.querySelector('.daycard [data-act=dest]')", "document.querySelector('.daycard [data-act=toSug]')", "document.querySelectorAll('.daycard .stop')[1]", "document.querySelectorAll('.daycard .leg')[1]"], 0, 900)
     # 3 Pernoite e custos da noite
     pg.evaluate("()=>[...document.querySelectorAll('.daycard .stop')].pop().click()"); pg.wait_for_timeout(600)
-    shot(pg, 'm3_pernoite', ["T('#hospDet summary',/Hotel/)", "T('#sheet button,#sheet .chip',/^\\s*Hotel\\s*$/).parentElement", "T('label,button',/Café da manhã incluso/)", "T('label,button',/Abastecer ao chegar/)", "document.querySelector('#hValor')", "document.querySelector('#hJan')", "document.querySelector('#hTot')"], 444, 992, sheet=True)
+    shot(pg, 'm3_pernoite', ["T('#hospDet summary',/Hotel/)", "T('#sheet button,#sheet .chip',/^\\s*Hotel\\s*$/).parentElement", "T('label,button',/Café da manhã incluso/)", "T('label,button',/Na saída de amanhã|Ao chegar/)", "document.querySelector('#hValor')", "document.querySelector('#hJan')", "document.querySelector('#hTot')"], 444, 992, sheet=True)
     # 4 Na estrada: Diário
     pg.goto(U); put(pg, AND, 'diario')
     shot(pg, 'm4_diario', ["document.querySelector('[data-act=parada],[data-act=paradaSai]')", "document.querySelector('#app [data-act=reg][data-k=gasto]')", "document.querySelector('details.dmore summary')", "document.querySelector('[data-act=fech]')", "document.querySelector('details.dday summary')"], 0, 920)
