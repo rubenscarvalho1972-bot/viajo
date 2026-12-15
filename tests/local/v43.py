@@ -11,7 +11,7 @@ with sync_playwright() as p:
     P=Pg(b,B0,tid('Formatura'))
     r=P.pg.evaluate("""()=>{const B=window.__B;return B.S().trips.filter(t=>t.status==='plano').map(t=>{const c=B.calc(t),L=c.items.reduce((a,it)=>a+it.L,0);return [t.nome,Math.round(c.pc.combustivel),Math.round(L*(+t.preco||0))]})}""")
     for n,a,e in r:ok(f'2-A combustível de todo o km ({n})',abs(a-e)<=2,f'{a} × {e}')
-    P.plano(3);ok('2-A último dia mostra "completar o tanque"','completar o tanque' in P.pg.inner_text('#app'),P.pg.inner_text('#app')[:300])
+    P.plano(3);ok('decisão A (14/12): o último dia não concentra o "completar o tanque"','completar o tanque' not in P.pg.inner_text('#app'),P.pg.inner_text('#app')[:300])
     # 5-A: preço na Nova viagem
     P.close();P.pg.goto(APPURL+'#viagens');P.pg.wait_for_timeout(500);P.pg.locator('#app [data-act=newTrip]').first.click();P.pg.wait_for_timeout(400)
     v=P.pg.input_value('#nPreco') if P.pg.locator('#nPreco').count() else None

@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.click('#sheet [data-act=hospLanc]');pg.wait_for_timeout(400)
     S=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1'))");t=S['trips'][0];g=[r for r in t['regs'] if r.get('cat')=='hospedagem']
     ok('um toque grava a hospedagem de R$ 200 no dia 1, na chegada, paga por quem divide',len(g)==1 and g[0]['valor']==200 and g[0]['dia']==0 and g[0]['ts']=='2026-12-14T10:00' and g[0]['por']==0 and g[0]['local']=='Hotel Teste',g)
-    ok('a linha mostra que foi lançado','lançado agora' in pg.inner_text('#sheet'))
+    ok('o fechamento reabre com o total atualizado (hospedagem 200 lançada)','Lançar R$' not in pg.inner_text('#sheet').replace('\xa0',' '),pg.inner_text('#sheet')[:400])
     ok('fechamento continua aberto',pg.locator('#ov.show').count()==1)
     # dia 2: outro valor
     pg.click('#sheet [data-act=close]');pg.wait_for_timeout(300)
@@ -28,6 +28,12 @@ with sync_playwright() as p:
     pg.click('#sheet [data-act=hospOutro]');pg.wait_for_timeout(300);pg.type('#hospV1','18000');pg.click('#sheet [data-act=hospOk]');pg.wait_for_timeout(400)
     S=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1'))");t=S['trips'][0];g=[r for r in t['regs'] if r.get('cat')=='hospedagem' and r['dia']==1]
     ok('outro valor: digita 18000 → R$ 180,00 no dia 2',len(g)==1 and g[0]['valor']==180,g)
+    # outro valor digitado sem OK entra ao encerrar
+    pg.evaluate("()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips[0];t.regs=t.regs.filter(r=>!(r.cat==='hospedagem'&&r.dia===1));localStorage.setItem('viajo.v1',JSON.stringify(S));location.reload()}");pg.wait_for_timeout(900)
+    pg.goto('file:///tmp/test.html#diario');pg.wait_for_timeout(600);pg.locator('[data-act=fech]').first.click();pg.wait_for_timeout(600)
+    pg.click('#sheet [data-act=hospOutro]');pg.wait_for_timeout(300);pg.type('#hospV1','23990');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(800)
+    S=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1'))");g=[r for r in S['trips'][0]['regs'] if r.get('cat')=='hospedagem' and r['dia']==1]
+    ok('outro valor digitado sem OK entra ao encerrar (239,90)',len(g)==1 and abs(g[0]['valor']-239.9)<0.01,g)
     ok('sem erros',not errs,errs)
     b.close()
 for n,c,x in R:
