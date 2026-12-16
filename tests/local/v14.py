@@ -30,7 +30,7 @@ with sync_playwright() as p:
       t.regs.push({id:'f3',tipo:'gasto',cat:'combustivel',valor:180,litros:30,hod:1500,ts:'2027-01-14T16:00'});
       const b=__V.calc(t).consReal;return [a,b]}""")
     ok('consumo: com o parcial, não muda; fecha no próximo cheio (500 km / 50 L = 10)',abs(v[1]-10)<0.01,v)
-    pg.goto(U+'#diario');pg.reload();pg.wait_for_timeout(400);pg.click('[data-act=reg][data-k=gasto]');pg.wait_for_timeout(300)
+    pg.goto(U+'#diario');pg.reload();pg.wait_for_timeout(400);pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reg';a.dataset.k='gasto';a.href='#';document.querySelector('#app').appendChild(a);a.click();a.remove()}");pg.wait_for_timeout(300)
     ok('gasto comum: campo Valor visível e preço escondido',pg.is_visible('#rValorG') and not pg.is_visible('#rPl'))
     pg.type('#rValorG','4500');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(300)
     S=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1'))");t=[x for x in S['trips'] if x['id']==S['cur']][0];g=t['regs'][-1]

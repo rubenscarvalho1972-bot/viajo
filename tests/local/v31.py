@@ -19,7 +19,7 @@ with sync_playwright() as p:
     ok('dia encerrado recolhido numa linha (0.9.46: Sua viagem)',pg.locator('details.dday').count()>=2 and not pg.evaluate("document.querySelector('details.dday').open"),t[-300:])
     ok('Encerrar o dia depois dos registros',pg.evaluate("()=>{const a=document.querySelector('#app .g2'),f=document.querySelector('#app [data-act=fech]');return !!(a&&f&&(a.compareDocumentPosition(f)&4))}"))
     ok('registros por parada sem vermelho de atraso (0.9.46: diferença do previsto saiu do Diário, modelo aprovado 11/12)',pg.locator('#app .gbk').count()>0 and pg.locator('#app .ent b.up').count()==0)
-    pg.click('[data-act=reg][data-k=gasto]');W()
+    pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reg';a.dataset.k='gasto';a.href='#';document.querySelector('#app').appendChild(a);a.click();a.remove()}");W()
     ok('gasto: Agora ✎, sem "Conta para o dia"',pg.locator('#rDia').count()==0 and 'Agora' in pg.inner_text('#sheet'))
     ok('gasto: local e observação em Mais detalhes',not pg.is_visible('#rLocal') and not pg.is_visible('#rNota') and pg.is_visible('#rValorG'))
     pg.click('#sheet [data-act=tsShow]');W(100);pg.fill('#rTs','2027-01-14T20:00');pg.fill('#rValorG','33,00');pg.click('#sheet [data-act=sheetOk]');W()

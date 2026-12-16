@@ -19,7 +19,7 @@ with sync_playwright() as p:
     pg,err=page(b,st,'2026-12-10T19:30:00-03:00')
     ok('em movimento: botão PARADA no cartão de cima',pg.locator('#app [data-act=parada]:visible').count()==1)
     ok('em movimento: sem os botões Abastecer/Pedágio/Parada extra à vista',pg.locator('#app [data-act=reg][data-k=abastecer]:visible').count()==0 and pg.locator('#app [data-act=reg][data-k=extra]:visible').count()==0)
-    ok('"Gasto sem parada" à vista',pg.locator('#app [data-act=reg][data-k=gasto]:visible').count()==1)
+    ok('16/12: sem "Gasto sem parada" no dia de estrada (todo gasto é de uma parada)',pg.locator('#app [data-act=reg][data-k=gasto]:visible').count()==0)
     # 1. parada fora do plano com 3 coisas
     pg.locator('[data-act=parada]').click();pg.wait_for_timeout(600)
     pg.locator('#sheet .chips[data-name=pOnde] button[data-v=outro]').click()

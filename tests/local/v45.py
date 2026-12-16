@@ -21,7 +21,7 @@ with sync_playwright() as p:
     ok('noturna: viagem iniciada',t['status']=='andamento',t['status'])
     t['regs']=[{'id':'r1','ts':'2026-12-10T18:00','tipo':'saida','pid':ps[0]['id'],'hod':48335},{'id':'r2','ts':'2026-12-11T00:35','tipo':'chegada','pid':ps[2]['id'],'hod':48600}]
     pg,err=page(b,st,'2026-12-11T00:40:00-03:00')
-    pg.locator('#app [data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(500)
+    pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reg';a.dataset.k='gasto';a.href='#';document.querySelector('#app').appendChild(a);a.click();a.remove()}");pg.wait_for_timeout(500)
     pg.fill('#rValorG','50,00');pg.locator('#sheet [data-act=sheetOk]').first.click();pg.wait_for_timeout(700)
     tt=[x for x in json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))['trips'] if x['id']==t['id']][0];g=[r for r in tt['regs'] if r['tipo']=='gasto']
     ok('noturna: gasto das 00:40 conta no dia 1 (não no dia livre)',g and g[-1].get('dia')==0,g)

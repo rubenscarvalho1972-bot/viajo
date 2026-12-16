@@ -32,7 +32,7 @@ with sync_playwright() as p:
     ok('cidade nova não herda o hotel da noite anterior',pg.input_value('#hNome')=='' and 'Pousada Teste' not in pg.inner_text('#sheet'),pg.input_value('#hNome'))
     pg.click('#sheet [data-act=close]');W()
     pg.goto(U+'#diario');W();tx=pg.inner_text('#app')
-    ok('Diário antes de iniciar explica a PARADA','toque em Iniciar viagem' in tx and 'PARADA' in tx,tx[:300])
+    ok('16/12: Diário antes de iniciar sem texto de explicação (vai para o manual)','Pronto para sair?' in tx and 'toque em Iniciar viagem' not in tx,tx[:300])
     ok('sem erros',not errs,errs)
     b.close()
 for n,c,x in R:

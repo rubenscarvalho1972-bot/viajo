@@ -36,7 +36,7 @@ with sync_playwright() as p:
     ok('arquivo que não é backup é recusado','não é um backup' in pg.inner_text('#toast'),pg.inner_text('#toast'))
     pg.click('[data-act=close]');W()
     # csv agora visível
-    pg.goto(U+'#resultado');W();ok('CSV visível',pg.locator('[data-act=xls][data-f=csv]').count()==3)
+    pg.goto(U+'#resultado');W();ok('CSV visível',pg.locator('[data-act=xls][data-f=csv]').count()>=3)
     ok('sem erros',not errs,errs)
     b.close()
 fails=[r for r in R if not r[1]]

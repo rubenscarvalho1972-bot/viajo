@@ -32,7 +32,7 @@ with sync_playwright() as p:
     ok('saída do dia: hodômetro continua visível',pg.locator('#sheet input#rHod:visible').count()==1);pg.close()
     # 2. gasto de refeição: sem preço do litro; aviso de valor; ✓ de novo salva
     pg,err=page(b,st,'2026-12-11T03:15:00-03:00')
-    pg.locator('#app [data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(600)
+    pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reg';a.dataset.k='gasto';a.href='#';document.querySelector('#app').appendChild(a);a.click();a.remove()}");pg.wait_for_timeout(600)
     pg.evaluate("document.querySelectorAll('#sheet details').forEach(d=>d.open=true)");pg.wait_for_timeout(200)
     ok('refeição: preço do litro escondido',pg.locator('#sheet #rPl:visible').count()==0)
     pg.fill('#rValorG','19900,00');pg.locator(OKB).first.click();pg.wait_for_timeout(600)
@@ -40,11 +40,11 @@ with sync_playwright() as p:
     pg.fill('#rValorG','19,90');pg.locator(OKB).first.click();pg.wait_for_timeout(600);tt=trip(pg,t['id']);g=[r for r in tt['regs'] if r['tipo']=='gasto']
     ok('valor corrigido 19,90 salva',g and abs(g[-1]['valor']-19.9)<.001,g);pg.close()
     pg,err=page(b,st,'2026-12-11T03:15:00-03:00')
-    pg.locator('#app [data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(600);pg.fill('#rValorG','1800,00');pg.locator(OKB).first.click();pg.wait_for_timeout(500);pg.locator(OKB).first.click();pg.wait_for_timeout(700)
+    pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reg';a.dataset.k='gasto';a.href='#';document.querySelector('#app').appendChild(a);a.click();a.remove()}");pg.wait_for_timeout(600);pg.fill('#rValorG','1800,00');pg.locator(OKB).first.click();pg.wait_for_timeout(500);pg.locator(OKB).first.click();pg.wait_for_timeout(700)
     tt=trip(pg,t['id']);g=[r for r in tt['regs'] if r['tipo']=='gasto']
     ok('valor alto confirmado (✓ duas vezes) salva',g and g[-1]['valor']==1800,g);ok('gasto agora: com GPS',g and g[-1].get('gps'),g[-1] if g else None)
     # 3. gasto lançado depois (hora trocada para 21:25 de ontem): sem o GPS de agora
-    pg.locator('#app [data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(600)
+    pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reg';a.dataset.k='gasto';a.href='#';document.querySelector('#app').appendChild(a);a.click();a.remove()}");pg.wait_for_timeout(600)
     pg.locator('#sheet [data-act=tsShow]').first.click();pg.wait_for_timeout(200);pg.fill('#rTs','2026-12-10T21:25');pg.fill('#rValorG','58,00');pg.locator(OKB).first.click();pg.wait_for_timeout(700)
     tt=trip(pg,t['id']);g=[r for r in tt['regs'] if r['tipo']=='gasto' and r['ts']=='2026-12-10T21:25']
     ok('gasto lançado depois: no dia 1 e sem GPS de agora',g and g[0].get('dia')==0 and not g[0].get('gps'),g);ok('gastos: sem erro JS',not err,err);pg.close()
