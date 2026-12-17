@@ -36,7 +36,7 @@ with sync_playwright() as p:
         for _ in range(2):
             if pg.locator('#ov.show').count():pg.click('#sheet [data-act=sheetOk]');W(600)
     ok('Saí não é travado e o cartão some',pg.locator('[data-act=acOpen]').count()==0 and sum(1 for r in st()['trips'][0]['regs'] if r['tipo']=='saida')==4,pg.inner_text('#app')[:200])
-    ok('checklist da viagem no fim do Diário durante a viagem',pg.locator('#app a[href="#checklist"]').count()==1)
+    ok('16/12 (B): checklist sai do Diário depois de iniciar',pg.locator('#app a[href="#checklist"]').count()==0)
     # Perfil e edição
     load(com('camping'),'perfil');ok('Perfil mostra a lista do acampamento','Saindo do acampamento' in pg.inner_text('#app') and '13 itens' in pg.inner_text('#app'))
     pg.click('a[href="#minhacamp"]');W()
