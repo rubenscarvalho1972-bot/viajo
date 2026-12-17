@@ -1037,7 +1037,7 @@ function nextAction(c){const F=c.t.fech||{};const evs=c.regs.filter(r=>(r.tipo==
 function nextStop(c,skipLivre){const F=c.t.fech||{};let mx=-1;c.items.forEach((it,k)=>{if(c.ch[it.p.id]||c.sa[it.p.id])mx=k});
   /* 14/12 (simulação): parada do meio do dia que o hodômetro já passou (mais de 30 km além dela) não é mais a "próxima" */
   const lastH=c.hods.length?Math.max(...c.hods.map(r=>+r.hod)):0;const passed=it=>{if(it.pi===0||it.p===dayEnd(it.d)||!lastH)return false;const p0=it.d.paradas[0],s0=c.sa[p0.id];if(!s0||!(+s0.hod>0))return false;const i0=c.items.find(x=>x.p===p0);if(!(it.p.geo||it.p.addr)||!(+it.km>0)){const ph=it.p.hora&&it.d.data?ms(it.d.data+'T'+it.p.hora):0;return !!(ph&&ms(nowL())>ph+30*60000&&lastH>+s0.hod)}return lastH-(+s0.hod)>it.cumKm-(i0?i0.cumKm:0)+30};
-  return c.items.find((it,k)=>k>=mx&&!F[it.d.id]&&!c.ch[it.p.id]&&!(it.pi===0&&c.sa[it.p.id])&&!(skipLivre&&isDest(it.d)&&it.d.paradas.length<=2)&&!passed(it))}
+  return c.items.find((it,k)=>k>=mx&&!F[it.d.id]&&!c.ch[it.p.id]&&!(it.pi===0&&c.sa[it.p.id])&&!(skipLivre&&isDest(it.d))/* 17/12 (Rubens, A): dia livre continua livre mesmo com passeio planejado */&&!passed(it))}
 /* decisão 11/12 (Formatura): Diário com "Hoje" e a lista "Sua viagem" */
 const dRoute=d=>{const ps=d.paradas||[],a=ps[0],e=dayEnd(d)||ps[ps.length-1];return a&&e&&a!==e?short(a.local||'—')+' → '+short(e.local||'—'):short((a||{}).local||'—')};
 const minHM=m=>{m=Math.max(0,Math.round(m));return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')};
@@ -1164,6 +1164,7 @@ function openParada(t,mode,livre){const c=calc(t),na=nextAction(c),cur=mode==='a
      O padrão é a planejada mais perto da posição (estimada pelo último hodômetro e o tempo; depois pelo hodômetro digitado), dentro da tolerância;
      se nenhuma está perto, "Outro lugar". Planejada sem lugar no mapa não entra na escolha automática. Tocar no "Onde" vence. */
   const nx2=nxP&&nxP.p!==dayEnd(nxP.d)?c.items.find(x=>x.d===nxP.d&&x.pi===nxP.pi+1&&!c.ch[x.p.id]):null,cands=[nxP,nx2].filter(Boolean);
+  /* 17/12 (Rubens, A): no dia livre, os passeios planejados de hoje aparecem no "Onde" (sem escolha automática) */if(livre){const dl=allDays(t).find(x=>x.data===String(nowL()).slice(0,10))||allDays(t)[curDay(t,c)];c.items.filter(x=>x.d===dl&&x.pi>0&&x.p!==dayEnd(dl)&&!c.ch[x.p.id]).forEach(x=>{if(!cands.includes(x))cands.push(x)})}
   const p0=nxP?nxP.d.paradas[0]:null,s0=p0?c.sa[p0.id]:null,i0=p0?c.items.find(x=>x.p===p0):null,h0=s0&&+s0.hod>0?+s0.hod:0,iE=nxP?c.items.find(x=>x.p===dayEnd(nxP.d)):null,dayKm=iE?iE.cumKm-(i0?i0.cumKm:0):0;
   const info=cands.map(it=>({id:it.p.id,km:it.cumKm-(i0?i0.cumKm:0),ok:!!(it.p.geo||it.p.addr)&&+it.km>0&&h0>0,tol:it.p===dayEnd(it.d)?Math.min(30,Math.max(5,dayKm*0.25)):Math.max(30,(+it.km||0)*0.25)}));
   ui.pPreBy={};cands.forEach(it=>ui.pPreBy[it.p.id]=[it.p.tipo,...(it.p.tambem||[])].filter(k=>PACTN[k]));
