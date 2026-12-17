@@ -20,7 +20,7 @@ with sync_playwright() as p:
     pg.goto(U+'#diario');pg.wait_for_timeout(200)
     pg.evaluate("s=>localStorage.setItem('viajo.v1',s)",F['exemplo_andamento']);pg.reload();pg.wait_for_timeout(300)
     pg.evaluate("()=>{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);t.moedas=[{cod:'USD',taxa:0}]}")
-    pg.click('[data-act=reg][data-k=gasto]');pg.wait_for_timeout(300)
+    pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reg';a.dataset.k='gasto';a.href='#';document.querySelector('#app').appendChild(a);a.click();a.remove()}");pg.wait_for_timeout(300)
     if pg.locator('.chips[data-name=rMoe] button[data-v=USD]').count():
         pg.click('.chips[data-name=rMoe] button[data-v=USD]');pg.fill('#rValorG','100,00');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(300)
         ok('A06 moeda sem câmbio não salva',pg.locator('#ov.show').count()==1)

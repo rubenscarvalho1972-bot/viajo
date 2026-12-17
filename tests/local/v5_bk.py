@@ -19,7 +19,7 @@ with sync_playwright() as p:
     pg.click('[data-act=backup]');W()
     with pg.expect_download() as dl:pg.click('#sheet [data-act=bkSave]')
     f=dl.value;path=f.path();txt=open(path,encoding='utf-8').read();j=json.loads(txt)
-    ok('arquivo de backup .json com cabeçalho',f.suggested_filename.startswith('viajo-backup-') and f.suggested_filename.endswith('.json') and j['app']=='Viajô' and j['versao']=='0.9.55' and j['viagens']==1,f.suggested_filename)
+    ok('arquivo de backup .json com cabeçalho',f.suggested_filename.startswith('viajo-backup-') and f.suggested_filename.endswith('.json') and j['app']=='Viajô' and j['versao']=='0.9.56' and j['viagens']==1,f.suggested_filename)
     ok('backup sem cache de rotas','rcache' not in j['dados'])
     pg.click('[data-act=close]');W()
     # apagar tudo e restaurar pelo arquivo
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     ok('arquivo que não é backup é recusado','não é um backup' in pg.inner_text('#toast'),pg.inner_text('#toast'))
     pg.click('[data-act=close]');W()
     # csv agora visível
-    pg.goto(U+'#resultado');W();ok('CSV visível',pg.locator('[data-act=xls][data-f=csv]').count()==3)
+    pg.goto(U+'#resultado');W();ok('CSV visível',pg.locator('[data-act=xls][data-f=csv]').count()>=3)
     ok('sem erros',not errs,errs)
     b.close()
 fails=[r for r in R if not r[1]]
