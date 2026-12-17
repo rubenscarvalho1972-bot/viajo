@@ -3,6 +3,7 @@
   "appName": "Viajô",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#0E0E0E"
+    "backgroundColor": "#0E0E0E",
+    "appendUserAgent": "Viajo-app/0.9 (br.com.carvalhosnaestrada.viajote)"
   }
 }
