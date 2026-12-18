@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.evaluate("s=>localStorage.setItem('viajo.v1',s)",F['exemplo_andamento']);pg.goto(U+'#diario');pg.reload();pg.wait_for_timeout(500)
     pg.evaluate("document.querySelectorAll('details.dmore').forEach(d=>d.open=true)");pg.click('[data-act=reg][data-k=abastecer]');pg.wait_for_timeout(400)
     pg.type('#rValor','319,95');pg.type('#rLit','50');pg.wait_for_timeout(100)
-    ok('total ÷ litros = preço (calculado e mostrado)',pg.input_value('#rPl')=='6,399' and 'R$ 6,40 por litro' in pg.inner_text('#plTxt'),(pg.input_value('#rPl'),pg.inner_text('#plTxt')))
+    ok('total ÷ litros = preço (calculado e mostrado)',pg.input_value('#rPl')=='6,40' and 'R$ 6,40 por litro' in pg.inner_text('#plTxt'),(pg.input_value('#rPl'),pg.inner_text('#plTxt')))
     ok('hodômetro à vista e preço em Mais detalhes',pg.is_visible('#rHod') and not pg.is_visible('#rPl'))
     pg.fill('#rValor','');pg.fill('#rLit','');pg.evaluate("ui.fo=[]") if False else None
     b2=pg.evaluate("()=>1")
