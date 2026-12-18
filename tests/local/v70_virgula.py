@@ -3,7 +3,7 @@ import sys
 with sync_playwright() as p:
     b=p.chromium.launch();pg=b.new_page()
     pg.goto('file:///tmp/test.html');pg.wait_for_timeout(800)
-    pg.evaluate("""()=>{for(const [id,a] of [['c1',1],['d1',0]]){const i=document.createElement('input');i.id=id;if(a)i.dataset.cents='1';i.setAttribute('inputmode','decimal');i.style.cssText='position:fixed;top:'+(a?10:60)+'px;left:10px;z-index:99999';document.body.appendChild(i)}}""")
+    pg.evaluate("""()=>{for(const [id,a] of [['c1',1],['d1',0],['xHod',2]]){const i=document.createElement('input');i.id=id;i.type='text';if(a==1)i.dataset.cents='1';i.setAttribute('inputmode',a==2?'numeric':'decimal');i.style.cssText='position:fixed;top:'+(a==1?10:a==2?110:60)+'px;left:10px;z-index:99999';document.body.appendChild(i)}}""")
     res=[]
     def typ(id,txt):
         pg.fill('#'+id,'');pg.focus('#'+id);pg.keyboard.type(txt);v1=pg.input_value('#'+id);pg.evaluate("document.activeElement.blur()");return v1,pg.input_value('#'+id)
@@ -13,4 +13,5 @@ with sync_playwright() as p:
         r=typ(id,t);g=r==(e1,e2);ok+=g;print(t,r,'OK' if g else 'FALHA (esperado %s,%s)'%(e1,e2))
     pg.evaluate("document.activeElement.blur()");pg.evaluate("document.getElementById('c1').value=''");pg.focus('#c1');pg.keyboard.type('5000');w=pg.evaluate("document.getElementById('c1_hi')?.textContent");print('aviso:',w);ok+=bool(w and '50,00' in w);pg.evaluate('document.activeElement.blur()')
     pg.focus('#c1');print('refoco:',pg.input_value('#c1'));ok+=pg.input_value('#c1')=='5000'
-    print(f'{ok}/9');b.close()
+    r=typ('xHod','228.455');print('hod',r);ok+=r==('228455','228455')
+    print(f'{ok}/10');b.close()
