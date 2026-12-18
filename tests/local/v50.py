@@ -34,7 +34,7 @@ with sync_playwright() as p:
     # + Gasto aqui no Gringo
     d1.locator('.gbk').nth(1).locator('[data-act=regAt]').click();pg.wait_for_timeout(600)
     sh=pg.locator('#sheet').inner_text();ok('formulário diz "Na parada Restaurante do Gringo: 10/12 21:25"','Na parada' in sh and '21:25' in sh and 'Gringo' in sh,sh[:300])
-    pg.locator('#rValorG').press_sequentially('5800');pg.locator(OKB).first.click();pg.wait_for_timeout(800)
+    pg.locator('#rValorG').press_sequentially('58');pg.locator(OKB).first.click();pg.wait_for_timeout(800)
     tt=[x for x in json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))['trips'] if x['id']==t['id']][0];g=[r for r in tt['regs'] if r['tipo']=='gasto' and r.get('em')]
     ok('gasto salvo ligado ao Gringo, na hora e no dia dele, com a localização dele',g and g[0]['em']==ps[1]['id'] and g[0]['ts']=='2026-12-10T21:25' and g[0].get('dia')==0 and g[0]['valor']==58 and (g[0].get('gps') or {}).get('label')=='Erval Velho (SC)',g)
     d1=pg.locator('details.dday').nth(0)

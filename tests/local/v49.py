@@ -34,14 +34,14 @@ with sync_playwright() as p:
     ok('sexta: sem Pedágio/Parada extra no topo',pg.locator('[data-act=reg][data-k=pedagio]').count()==0)
     # centavos automáticos
     pg.locator('[data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(500)
-    pg.locator('#rValorG').press_sequentially('1990');v=pg.input_value('#rValorG');ok('centavos: 1990 vira 19,90',v=='19,90',v)
+    pg.locator('#rValorG').press_sequentially('19,90');v=pg.input_value('#rValorG');ok('centavos: 1990 vira 19,90',v=='19,90',v)
     pg.locator(OKB).first.click();pg.wait_for_timeout(700);tt=trip(pg,t['id']);g=[r for r in tt['regs'] if r['tipo']=='gasto' and r['id']!='g1']
     ok('centavos: salvo 19,90 no dia 2',g and abs(g[-1]['valor']-19.9)<.001 and g[-1].get('dia')==1,g);pg.close()
     # sábado: dia 3 sem ter encerrado o dia 2
     pg,err2=page(b,st,'2026-12-12T10:00:00-03:00');tx=pg.locator('#app').inner_text()
     ok('sábado: topo "Hoje · sáb 12/12 · Dia 3 de 4"','Hoje · sáb 12/12 · Dia 3 de 4' in tx,tx[:200])
-    pg.locator('[data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(500);pg.locator('#rValorG').press_sequentially('5800')
-    ok('centavos: 5800 vira 58,00',pg.input_value('#rValorG')=='58,00');pg.locator(OKB).first.click();pg.wait_for_timeout(700)
+    pg.locator('[data-act=reg][data-k=gasto]').first.click();pg.wait_for_timeout(500);pg.locator('#rValorG').press_sequentially('58')
+    ok('vírgula: 58 vira 58,00',(pg.evaluate("document.activeElement.blur()") or pg.input_value('#rValorG'))=='58,00');pg.locator(OKB).first.click();pg.wait_for_timeout(700)
     g=[r for r in trip(pg,t['id'])['regs'] if r['tipo']=='gasto' and r['id']!='g1']
     ok('sábado: gasto vai para o dia 3',g and g[-1].get('dia')==2 and g[-1]['valor']==58,g)
     # editar gasto antigo mantém o valor
