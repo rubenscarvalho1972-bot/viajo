@@ -25,13 +25,13 @@ with sync_playwright() as p:
     pg.evaluate("()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips[0];t.regs.push({id:'s2',ts:'2026-12-15T08:00',tipo:'saida',pid:'S1',hod:1100,dia:1},{id:'c2',ts:'2026-12-15T10:00',tipo:'chegada',pid:'E2',hod:1200,dia:1});t.fech={[t.dias[0].id]:'2026-12-14T20:00'};localStorage.setItem('viajo.v1',JSON.stringify(S));location.reload()}");pg.wait_for_timeout(900)
     pg.goto('file:///tmp/test.html#diario');pg.wait_for_timeout(600)
     pg.locator('[data-act=fech]').first.click();pg.wait_for_timeout(600)
-    pg.click('#sheet [data-act=hospOutro]');pg.wait_for_timeout(300);pg.type('#hospV1','18000');pg.click('#sheet [data-act=hospOk]');pg.wait_for_timeout(400)
+    pg.click('#sheet [data-act=hospOutro]');pg.wait_for_timeout(300);pg.type('#hospV1','180');pg.click('#sheet [data-act=hospOk]');pg.wait_for_timeout(400)
     S=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1'))");t=S['trips'][0];g=[r for r in t['regs'] if r.get('cat')=='hospedagem' and r['dia']==1]
     ok('outro valor: digita 18000 → R$ 180,00 no dia 2',len(g)==1 and g[0]['valor']==180,g)
     # outro valor digitado sem OK entra ao encerrar
     pg.evaluate("()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips[0];t.regs=t.regs.filter(r=>!(r.cat==='hospedagem'&&r.dia===1));localStorage.setItem('viajo.v1',JSON.stringify(S));location.reload()}");pg.wait_for_timeout(900)
     pg.goto('file:///tmp/test.html#diario');pg.wait_for_timeout(600);pg.locator('[data-act=fech]').first.click();pg.wait_for_timeout(600)
-    pg.click('#sheet [data-act=hospOutro]');pg.wait_for_timeout(300);pg.type('#hospV1','23990');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(800)
+    pg.click('#sheet [data-act=hospOutro]');pg.wait_for_timeout(300);pg.type('#hospV1','239,90');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(800)
     S=pg.evaluate("()=>JSON.parse(localStorage.getItem('viajo.v1'))");g=[r for r in S['trips'][0]['regs'] if r.get('cat')=='hospedagem' and r['dia']==1]
     ok('outro valor digitado sem OK entra ao encerrar (239,90)',len(g)==1 and abs(g[0]['valor']-239.9)<0.01,g)
     ok('sem erros',not errs,errs)

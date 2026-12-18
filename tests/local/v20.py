@@ -17,7 +17,7 @@ with sync_playwright() as p:
     ok('lápis nos custos e sem o botão antigo',pg.locator('[data-act=ceEdit]').count()>=2 and pg.locator('#app [data-act=dayCosts]').count()==0,pg.locator('[data-act=ceEdit]').count())
     pg.locator('[data-act=ceEdit][data-k=almocoV]').first.click();pg.wait_for_timeout(300)
     ok('campo abre na linha',pg.locator('#ceIn').count()==1 and 'Automático' in (pg.get_attribute('#ceIn','placeholder') or ''),pg.get_attribute('#ceIn','placeholder') if pg.locator('#ceIn').count() else '')
-    pg.fill('#ceIn','8000');pg.keyboard.press('Enter');pg.wait_for_timeout(400)
+    pg.fill('#ceIn','80');pg.keyboard.press('Enter');pg.wait_for_timeout(400)
     v=pg.evaluate(f"()=>{{const S=__V.S(),t=S.trips.find(x=>x.id===S.cur);return [t.dias[{di}].almocoV,__V.dayMeals(t,{di}).alm.v]}}")
     ok('almoço do dia salvo (80)',v[0]==80 and v[1]==80,v)
     pg.evaluate("()=>{const d=document.querySelector('details[data-costs]');d.open=true}");pg.locator('[data-act=ceEdit][data-k=almocoV]').first.click();pg.wait_for_timeout(300);pg.fill('#ceIn','');pg.keyboard.press('Enter');pg.wait_for_timeout(400)

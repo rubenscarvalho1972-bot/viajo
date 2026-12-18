@@ -25,7 +25,7 @@ with sync_playwright() as p:
     pg.locator('#sheet .chips[data-name=pOnde] button[data-v=outro]').click()
     ok('Outro lugar: desmarca o que veio da planejada',pg.locator('#sheet .chips[data-name=pAct] button.on').count()==0)
     pg.locator(OKB).click();pg.wait_for_timeout(400);ok('Outro lugar sem nome não salva',pg.locator('#ov.show').count()==1 and not [r for r in trip(pg,t['id'])['regs'] if r['tipo']=='extra'])
-    pg.fill('#rLocal','Posto Graal');pg.locator('#sheet .chips[data-name=pAct] button[data-v=abastecimento]').click();pg.locator('#pV_abastecimento').press_sequentially('28000');pg.locator(OKB).click();pg.wait_for_timeout(400)
+    pg.fill('#rLocal','Posto Graal');pg.locator('#sheet .chips[data-name=pAct] button[data-v=abastecimento]').click();pg.locator('#pV_abastecimento').press_sequentially('280');pg.locator(OKB).click();pg.wait_for_timeout(400)
     ok('Abastecer sem litros não salva',pg.locator('#ov.show').count()==1 and not [r for r in trip(pg,t['id'])['regs'] if r['tipo']=='extra'])
     pg.evaluate("document.getElementById('pV_abastecimento').value=''");pg.locator('#sheet .chips[data-name=pAct] button[data-v=abastecimento]').click();pg.fill('#rHod','1050')
     for k in ['abastecimento','refeicao','descanso']:
@@ -33,7 +33,7 @@ with sync_playwright() as p:
         if 'on' not in (b_.get_attribute('class') or ''):b_.click()
     ok('campos de Abastecer e Refeição abertos; Passeio fechado',pg.locator('#ps_abastecimento:visible').count()==1 and pg.locator('#ps_refeicao:visible').count()==1 and pg.locator('#ps_passeio:visible').count()==0)
     ok('refeição só com Lanche / Café e Almoço / Janta',[x.strip() for x in pg.locator('#ps_refeicao .chips[data-name=pRef] button').all_inner_texts()]==['Lanche / Café','Almoço / Janta'])
-    pg.fill('#pLit','40');pg.locator('#pV_abastecimento').press_sequentially('28000');pg.locator('#pV_refeicao').press_sequentially('7200');pg.locator('#ps_refeicao button[data-v=lanche]').click()
+    pg.fill('#pLit','40');pg.locator('#pV_abastecimento').press_sequentially('280');pg.locator('#pV_refeicao').press_sequentially('72');pg.locator('#ps_refeicao button[data-v=lanche]').click()
     ok('preço do litro calculado (R$ 7,00)','7,00' in pg.locator('#pPl').inner_text(),pg.locator('#pPl').inner_text())
     pg.locator(OKB).click();pg.wait_for_timeout(800)
     tt=trip(pg,t['id']);ex=[r for r in tt['regs'] if r['tipo']=='extra'];g=[r for r in tt['regs'] if r['tipo']=='gasto']
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     tx=pg.locator('#app').inner_text()
     ok('cartão "Parados desde 19:30" com os gastos','Parados desde 19:30' in tx and 'Posto Graal' in tx and 'R$\xa0280,00' in tx and 'R$\xa072,00' in tx,tx[:400])
     # 2. acrescentar nesta parada
-    pg.locator('[data-act=paradaAdd]').click();pg.wait_for_timeout(500);pg.locator('#sheet .chips[data-name=pAct] button[data-v=compras]').click();pg.locator('#pV_compras').press_sequentially('1550');pg.locator(OKB).click();pg.wait_for_timeout(700)
+    pg.locator('[data-act=paradaAdd]').click();pg.wait_for_timeout(500);pg.locator('#sheet .chips[data-name=pAct] button[data-v=compras]').click();pg.locator('#pV_compras').press_sequentially('15,50');pg.locator(OKB).click();pg.wait_for_timeout(700)
     g=[r for r in trip(pg,t['id'])['regs'] if r['tipo']=='gasto'];ok('acrescentar: compras R$ 15,50 na mesma parada',any(x['valor']==15.5 and x.get('em')=='r:'+ex[0]['id'] and x.get('nota')=='Compras' for x in g),g)
     # 3. SAÍ
     pg.locator('[data-act=paradaSai]').click();pg.wait_for_timeout(700)
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     st2=copy.deepcopy(st);t2=[x for x in st2['trips'] if x['id']==t['id']][0];rf=ps[1];[x for x in t2['dias'][0]['paradas'] if x['id']==rf['id']][0]['tipo']='refeicao'
     pg,err2=page(b,st2,'2026-12-10T21:25:00-03:00');pg.locator('[data-act=parada]').click();pg.wait_for_timeout(600)
     ok('planejada vem marcada em Onde e com Refeição marcada',pg.locator('#sheet .chips[data-name=pOnde] button.on').get_attribute('data-v')==rf['id'] and 'on' in (pg.locator('#sheet .chips[data-name=pAct] button[data-v=refeicao]').get_attribute('class') or ''))
-    pg.fill('#rHod','1131');pg.locator('#pV_refeicao').press_sequentially('5800');pg.locator(OKB).click();pg.wait_for_timeout(800)
+    pg.fill('#rHod','1131');pg.locator('#pV_refeicao').press_sequentially('58');pg.locator(OKB).click();pg.wait_for_timeout(800)
     tt=trip(pg,t['id']);ch=[r for r in tt['regs'] if r['tipo']=='chegada' and r['pid']==rf['id']];g=[r for r in tt['regs'] if r['tipo']=='gasto']
     ok('chegada na planejada com hodômetro',ch and ch[0]['hod']==1131,ch);ok('gasto de R$ 58 ligado à parada planejada',any(x['valor']==58 and x.get('em')==rf['id'] for x in g),g)
     pg.locator('[data-act=paradaSai]').click();pg.wait_for_timeout(700)
