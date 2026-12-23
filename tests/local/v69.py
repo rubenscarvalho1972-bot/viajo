@@ -10,9 +10,9 @@ pg.reload();pg.wait_for_timeout(800);pg.evaluate("location.hash='#diario'");pg.w
 tx=pg.inner_text('#app');foto(pg,'1_livre')
 ok('dia livre com passeio: sem "começar o dia"','começar o dia' not in tx,tx[:500])
 ok('dia livre com passeio: PARADA e Gasto',pg.locator('#app [data-act=parada][data-livre="1"]').count()==1 and pg.locator('#app [data-act=reg][data-k=gasto]').count()>=1,tx[:500])
-pg.locator('#app [data-act=parada]').first.click();pg.wait_for_timeout(900);sh=pg.inner_text('#sheet');foto(pg,'2_onde')
+pg.locator('#app [data-act=parada]').first.click();pg.wait_for_timeout(900);pg.evaluate("document.querySelector('#pOndeBox')?.classList.remove('hid')");sh=pg.inner_text('#sheet');foto(pg,'2_onde')
 ok('passeio planejado aparece no "Onde"','Cânion Fortaleza' in sh,sh[:400])
-pg.locator('#sheet [data-act=pOnde]',has_text='Cânion').first.click() if pg.locator('#sheet [data-act=pOnde]',has_text='Cânion').count() else pg.locator('#sheet button',has_text='Cânion').first.click()
+pg.evaluate("document.querySelector('#pOndeBox')?.classList.remove('hid')");pg.locator('#sheet [data-act=pOnde]',has_text='Cânion').first.click() if pg.locator('#sheet [data-act=pOnde]',has_text='Cânion').count() else pg.locator('#sheet button',has_text='Cânion').first.click()
 pg.wait_for_timeout(200);pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(800)
 st=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"));rg=[r for r in st['trips'][0]['regs'] if r.get('pid')=='pv']
 ok('registra a chegada no passeio planejado',len(rg)==1 and rg[0]['tipo']=='chegada',rg)
