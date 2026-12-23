@@ -22,9 +22,12 @@ write(gradle, g);
 // 2) permissões de localização (plugin de GPS)
 const manPath = path.join(MAIN, 'AndroidManifest.xml');
 let man = read(manPath);
-for (const p of ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION']) {
+for (const p of ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'RECORD_AUDIO']) {
   if (!man.includes(`android.permission.${p}`)) man = man.replace('</manifest>', `    <uses-permission android:name="android.permission.${p}" />\n</manifest>`);
 }
+/* 23/12: o botão Falar usa o reconhecimento de voz do Android (Android 11+ precisa ver o serviço) */
+if (!man.includes('android.speech.RecognitionService')) man = man.replace('</manifest>', '    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>\n    </queries>\n</manifest>');
+if (!man.includes('android.hardware.microphone')) man = man.replace('</manifest>', '    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n</manifest>');
 if (!man.includes('android.hardware.location.gps')) man = man.replace('</manifest>', '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>');
 // 2b) abrir arquivos .viajo pelo "Abrir" do WhatsApp/Arquivos (o Android vê o .viajo como arquivo genérico)
 if (!man.includes('application/octet-stream')) {
