@@ -1220,51 +1220,88 @@ const FSTOP=new Set('e de do da dos das no na nos nas o a os as com um uma uns u
 const fnorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const FCAT=[[/^(abastec\w*|gasolina|diesel|etanol|alcool|combustivel|enchi|completei|completou|completar)$/,'abastecimento'],[/^(almoc\w*|janta\w*|refeic\w*|comida|restaurante|churrasco|buffet)$/,'refeicao:almoco'],[/^(lanche\w*|cafe|cafezinho|cafe da manha|salgado\w*|sorvete)$/,'refeicao:lanche'],[/^(pedagio\w*|pedagios)$/,'pedagio'],[/^(compra\w*|mercado|farmacia|conveniencia|souvenir\w*|lembranca\w*)$/,'compras'],[/^(passeio\w*|ingresso\w*|entrada\w*|parque|museu)$/,'passeio'],[/^(descans\w*|banheiro|xixi|dormi\w*|cochil\w*)$/,'descanso'],[/^(outro|outra|outros|estacionamento|lavagem|borracharia|mecanico|oficina)$/,'outro']];
 const FHOD=/^(hodometro|odometro|quilometragem|km|painel|marcador)$/;
+/* número por extenso: "duzentos e vinte e oito mil e seiscentos" → 228600; só junta em ordem decrescente (nove e noventa NÃO vira 99) */
+const FW1={zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,duzentas:200,trezentos:300,trezentas:300,quatrocentos:400,quinhentos:500,seiscentos:600,setecentos:700,oitocentos:800,novecentos:900};
+function wnum(N,i){/* → {n,len} ou null */let tot=0,grp=0,last=Infinity,j=i,used=0;while(j<N.length){const w=N[j];if(w==='mil'){grp=(grp||1)*1000;tot+=grp;grp=0;last=1000;j++;used=j;if(N[j]==='e'&&FW1[N[j+1]]!=null){j++}continue}const v=FW1[w];if(v==null)break;const mag=v>=100?100:v>=20?10:1;if(used&&!(mag<last||last===1000))break;if((w==='um'||w==='uma')&&!used&&!/^(mil|reais|real|litros?|centavos?)$/.test(N[j+1]||''))break;grp+=v;last=mag;j++;used=j;if(N[j]==='e'&&(FW1[N[j+1]]!=null)){const v2=FW1[N[j+1]],m2=v2>=100?100:v2>=20?10:1;if(m2<mag){j++;continue}}if(N[j]==='mil')continue;break}
+  if(!used)return null;return {n:tot+grp,len:used-i}}
 function fnum(w){w=String(w).replace(/^r\$/,'');if(!/^\d/.test(w))return null;let s=w.replace(/[^\d.,]/g,'');if(!s)return null;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(/,/.test(s))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:null}
-const FNW={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,quinze:15,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,trezentos:300,quatrocentos:400,quinhentos:500};
-/* ctx: {pessoas, cands:[{id,nome}]} → {onde,ondeNome,hod,acts,v:{k:{valor,litros,cheio,ref}},por,nao:[…],ent:[…]} */
-function parseFala(txt,ctx){ctx=ctx||{};const R={acts:[],v:{},nao:[],ent:[]};const raw=String(txt||'').replace(/(\d)\s*,\s*(\d)/g,'$1,$2').replace(/r\$\s*/gi,'r$').replace(/(\d)\s*(l|lts?|litros?)\b/gi,'$1 litros').replace(/[;:!?()"]/g,' ');
-  const W=raw.split(/\s+/).filter(Boolean),N=W.map(w=>fnorm(w).replace(/[.,]+$/,''));let cur=null,lastNum=null,lastWasHod=false,un=[],lead=[],seenKey=false,neg=false;const flushUn=()=>{if(un.length){R.nao.push(un.join(' '));un=[]}};
-  const P=(ctx.pessoas||[]).map((n,i)=>({i,n:fnorm(n).split(/\s+/)[0]}));const setV=(k,f,x)=>{R.v[k]=R.v[k]||{};R.v[k][f]=x};const addAct=k=>{if(!R.acts.includes(k))R.acts.push(k)};
-  for(let i=0;i<W.length;i++){const w=N[i],wr=W[i].replace(/[.,]+$/,'');if(!w)continue;
+const FPLACE=/^(restaurante|lanchonete|churrascaria|padaria|posto|pousada|hotel|parque|museu|conveniencia|mercado|supermercado|farmacia|cafeteria|pizzaria|hamburgueria|loja)$/;
+/* ctx: {pessoas, cands:[{id,nome}]} → {onde,ondeNome,hod,hora,acts,v:{k:{valor,litros,cheio,ref,por,soma}},por,nao:[…],ent:[…]} */
+function parseFala(txt,ctx){ctx=ctx||{};const R={acts:[],v:{},nao:[],ent:[]};
+  let raw=String(txt||'').replace(/(\d)\s*,\s*(\d)/g,'$1,$2').replace(/(\d+)\s+v[ií]rgula\s+(\d+)/gi,'$1,$2').replace(/r\$\s*/gi,'r$').replace(/(\d)\s*(l|lts?|litros?)\b/gi,'$1 litros').replace(/[;!?()"]/g,' ').replace(/,(\s)/g,' , ').replace(/\.(\s|$)/g,' , ');
+  const W=raw.split(/\s+/).filter(Boolean),N=W.map(w=>fnorm(w).replace(/[.]+$/,''));let cur=null,lastVal=null,lastNum=null,lastWasHod=false,un=[],lead=[],leadOn=true,seenKey=false,neg=false,corr=false;
+  const flushUn=()=>{if(un.length){R.nao.push(un.join(' '));un=[]}};const P=(ctx.pessoas||[]).map((n,i)=>({i,n:fnorm(n).split(/\s+/)[0]}));const isP=w=>P.find(x=>x.n&&x.n===w);
+  const setV=(k,f,x)=>{R.v[k]=R.v[k]||{};R.v[k][f]=x};const addAct=k=>{if(!R.acts.includes(k))R.acts.push(k)};const PE=[];/* quem pagou: {i,p,dir} */
+  const stopLead=()=>{leadOn=false};
+  const putVal=(k,n,i)=>{const o=R.v[k]||{};if(corr||o.valor==null){setV(k,'valor',n)}else if(k==='pedagio'&&!corr){setV(k,'soma',(o.soma||[o.valor]).concat(n));setV(k,'valor',+(o.valor+n).toFixed(2))}else setV(k,'valor',n);corr=false;lastVal={k,i}};
+  for(let i=0;i<N.length;i++){const w=N[i],wr=W[i].replace(/[.]+$/,'');if(!w)continue;
+    if(w===','){if(un.length)flushUn();if(lead.length)stopLead();continue}
+    /* hora: "às 10:30" */if(/^\d{1,2}[:h]\d{2}$/.test(w)){R.hora=w.replace('h',':').padStart(5,'0');continue}
+    /* correção: "não foi 95", "na verdade 95", "aliás 95", "corrige 95" */if((w==='nao'&&N[i+1]==='foi')||(w==='na'&&N[i+1]==='verdade')||w==='alias'||/^corrig/.test(w)){corr=true;if(N[i+1]==='foi'||N[i+1]==='verdade')i++;seenKey=true;stopLead();continue}
     if(w==='nao'||w==='sem'){neg=true;continue}
-    /* quem pagou */if(/^(pagou|pago|paga|pagaram)$/.test(w)||(w==='quem'&&N[i+1]&&/^pag/.test(N[i+1]))){let j=i+1;if(N[j]&&/^pag/.test(N[j]))j++;while(N[j]&&FSTOP.has(N[j]))j++;const p=P.find(x=>x.n&&N[j]&&N[j]===x.n);if(p){R.por=p.i;i=j;seenKey=true;flushUn();continue}const pb=P.find(x=>x.n&&N[i-1]===x.n);if(pb){R.por=pb.i;seenKey=true;continue}continue}
-    if((w==='eu'&&N[i+1]&&/^pag/.test(N[i+1]))||/^paguei$/.test(w)&&N[i-1]==='eu'){R.por=0;seenKey=true;if(w==='eu')i++;continue}
-    if(P.some(x=>x.n===w)&&N[i+1]&&/^pag/.test(N[i+1]))continue;
-    /* tanque */if(/^(completei|completou|enchi|cheio)$/.test(w)||(w==='tanque'&&N[i+1]==='cheio')){setV('abastecimento','cheio',!neg);addAct('abastecimento');if(w==='tanque')i++;neg=false;seenKey=true;cur='abastecimento';flushUn();continue}
+    /* quem pagou */
+    if(/^(pagou|pago|paga|pagaram|pagando)$/.test(w)||(w==='quem'&&/^pag/.test(N[i+1]||''))){if(w==='quem')i++;let j=i+1;while(N[j]&&/^(o|a|foi|quem)$/.test(N[j]))j++;const after=isP(N[j]),before=isP(N[i-1])||(N[i-2]&&/^(o|a)$/.test(N[i-1])?null:null);
+      if(after){PE.push({i,p:after.i,dir:-1});i=j}else if(isP(N[i-1])){PE.push({i,p:isP(N[i-1]).i,dir:1})}else if(N[j]&&!FSTOP.has(N[j])&&!/^\d/.test(N[j])&&!FCAT.some(([re])=>re.test(N[j]))&&!FHOD.test(N[j])){R.nao.push(W[j]+' (não está na viagem)');i=j}else if(lead.length&&!isP(N[i-1])&&leadOn&&lead.length<=2&&!seenKey){R.nao.push(lead.join(' ')+' (não está na viagem)');lead=[]}
+      seenKey=true;stopLead();flushUn();continue}
+    if(w==='eu'&&/^pag/.test(N[i+1]||'')){PE.push({i,p:0,dir:1});i++;seenKey=true;stopLead();continue}
+    if(w==='paguei'){PE.push({i,p:0,dir:1});seenKey=true;stopLead();continue}
+    if(isP(w)&&/^pag/.test(N[i+1]||'')){continue}
+    if(isP(w)&&(N[i-1]==='a'||N[i-1]==='o')&&/^pag/.test(N[i+1]||''))continue;
+    /* tanque */if(/^(completei|completou|completamos|enchi|enchemos|cheio)$/.test(w)||(w==='tanque'&&N[i+1]==='cheio')){setV('abastecimento','cheio',!neg);addAct('abastecimento');if(w==='tanque')i++;neg=false;seenKey=true;stopLead();cur='abastecimento';flushUn();continue}
     if(/^(parcial|meio)$/.test(w)){setV('abastecimento','cheio',false);continue}
-    if(FHOD.test(w)){lastWasHod=true;seenKey=true;flushUn();continue}
-    let cat=null;for(const [re,k] of FCAT)if(re.test(w)){cat=k;break}
-    if(cat){neg=false;const [k,ref]=cat.split(':');cur=k;addAct(k);if(ref)setV(k,'ref',ref);seenKey=true;lastWasHod=false;flushUn();if(lastNum&&lastNum.free&&!R.v[k]?.valor&&k!=='descanso'){setV(k,'valor',lastNum.n);lastNum.free=false}continue}
-    let n=fnum(wr);if(n==null&&FNW[w]!=null&&!(/^(um|uma)$/.test(w)&&!/^(reais|real|litros?)$/.test(N[i+1]||''))){n=FNW[w];if(N[i+1]==='e'&&FNW[N[i+2]]!=null&&FNW[N[i+2]]<n){n+=FNW[N[i+2]];i+=2}}
-    if(n!=null){seenKey=true;flushUn();const nx=N[i+1]||'';
-      if(/^litros?$/.test(nx)){setV('abastecimento','litros',n);addAct('abastecimento');cur='abastecimento';i++;continue}
-      if(/^centavos?$/.test(nx)&&lastNum&&lastNum.k){setV(lastNum.k,'valor',(R.v[lastNum.k].valor||0)+n/100);i++;continue}
+    if(FHOD.test(w)){lastWasHod=true;seenKey=true;stopLead();flushUn();continue}
+    /* nome de lugar no começo: "restaurante do Zé", "posto Ipiranga" */if(leadOn&&!seenKey&&!lead.length&&FPLACE.test(w)&&N[i+1]&&!/^\d/.test(N[i+1])&&!FCAT.some(([re])=>re.test(N[i+1]))&&!FHOD.test(N[i+1])){lead.push(W[i]);continue}
+    if(leadOn&&lead.length&&!seenKey&&/^(do|da|de|dos|das)$/.test(w)&&N[i+1]&&!FCAT.some(([re])=>re.test(N[i+1]))){lead.push(W[i]);continue}
+    let cat=null;if(!(w==='outro'||w==='outra')||!N[i+1]||!FCAT.some(([re,k])=>re.test(N[i+1])&&k!=='outro'))for(const [re,k] of FCAT)if(re.test(w)){cat=k;break}
+    if(w==='outro'||w==='outra'){if(!cat)continue}
+    if(cat){neg=false;const [k,ref]=cat.split(':');cur=k;addAct(k);if(ref)setV(k,'ref',ref);seenKey=true;stopLead();lastWasHod=false;flushUn();
+      /* "85 reais de almoço": número logo antes (até 3 palavras) */if(lastNum&&lastNum.free&&i-lastNum.i<=3&&k!=='descanso'&&R.v[k]?.valor==null){putVal(k,lastNum.n,i);lastNum.free=false}continue}
+    let n=fnum(wr),len=1;if(n==null){const x=wnum(N,i);if(x){n=x.n;len=x.len}}
+    if(n!=null){seenKey=true;stopLead();flushUn();i+=len-1;const nx=N[i+1]||'';
+      if(/^litros?$/.test(nx)){setV('abastecimento','litros',n);addAct('abastecimento');cur='abastecimento';i++;lastNum=null;continue}
+      if(/^centavos?$/.test(nx)){if(lastVal&&R.v[lastVal.k]){setV(lastVal.k,'valor',+(Math.floor(R.v[lastVal.k].valor)+n/100).toFixed(2))}else if(lastNum&&lastNum.free){lastNum.n=+(Math.floor(lastNum.n)+n/100).toFixed(2);lastNum.i=i+1}i++;continue}
       if(lastWasHod||(n>=10000&&Number.isInteger(n)&&!/^r\$/.test(wr))){R.hod=Math.round(n);lastWasHod=false;continue}
-      if(nx==='reais'||nx==='real'||/^r\$/.test(wr))i+=(nx==='reais'||nx==='real')?1:0;
-      if(cur&&cur!=='descanso'&&!(R.v[cur]&&R.v[cur].valor)){setV(cur,'valor',n);lastNum={n,k:cur}}else{lastNum={n,free:true,k:null}}
+      /* "98 e 50" = R$ 98,50 */if(N[i-len]==='e'&&lastVal&&lastVal.i>=i-len-3&&n<100&&Number.isInteger(R.v[lastVal.k].valor)&&!/^(reais|real)$/.test(N[i-len-1]||'')){setV(lastVal.k,'valor',+(R.v[lastVal.k].valor+n/100).toFixed(2));lastVal.i=i;continue}
+      if(nx==='reais'||nx==='real')i++;
+      if(cur&&R.v[cur]?.valor===n&&!corr){continue}if(cur&&cur!=='descanso'&&(corr||R.v[cur]?.valor==null||(cur==='pedagio'&&N.slice(Math.max(0,i-4),i).some(x=>/^pedagio/.test(x))))){putVal(cur,n,i);lastNum=null}else lastNum={n,free:true,i};
       continue}
-    if(FSTOP.has(w)){if(un.length)un.push(W[i]);else if(!seenKey&&lead.length)lead.push(W[i]);continue}
-    if(!seenKey){lead.push(W[i]);continue}
+    if(/^(quebrados?|trocados?|poucos?|uns|umas)$/.test(w))continue;
+    if(FSTOP.has(w)||/^(ir|marcando|tomar|tomei|comi|comer|botei|coloquei|pus|mais|ou|tanque|manha|lavei|lavar|comprei|comprar|passei|peguei|pegar|carro|agua|gelo|pao|refri|refrigerante|cerveja|lanchinho|coisa|coisas)$/.test(w)){if(/^(botei|coloquei|pus|lavei|lavar|comprei|comprar|marcando|tomei|tomar|peguei)$/.test(w)){stopLead();seenKey=true;if(/^(lavei|lavar)$/.test(w)){cur='outro';addAct('outro')}if(/^(comprei|comprar)$/.test(w)){cur='compras';addAct('compras')}}if(leadOn&&lead.length&&!/^(e|ou)$/.test(w))stopLead();if(un.length)un.push(W[i]);continue}
+    if(leadOn&&!seenKey){lead.push(W[i]);continue}
     un.push(W[i])}
   flushUn();if(lastNum&&lastNum.free)R.nao.push(nf(lastNum.n,2)+' (de quê?)');
   R.nao=R.nao.map(x=>x.replace(/^(e|de|do|da|no|na|o|a|com)\s+/i,'').trim()).filter(x=>x&&!FSTOP.has(fnorm(x)));
+  /* quem pagou: um nome vale para tudo; vários nomes, cada um para a coisa mais perto */
+  if(PE.length===1)R.por=PE[0].p;else if(PE.length>1){const pos={};N.forEach((w,i)=>{for(const [re,k] of FCAT)if(re.test(w)){const kk=k.split(':')[0];(pos[kk]=pos[kk]||[]).push(i)}});R.acts.forEach(k=>{let best=null;(pos[k]||[]).forEach(ci=>PE.forEach(e=>{const d=Math.abs(e.i-ci)+((e.dir===1&&ci<e.i)||(e.dir===-1&&ci>e.i)?3:0);if(!best||d<best.d)best={d,p:e.p}}));if(best)setV(k,'por',best.p)});const ps=new Set(R.acts.map(k=>R.v[k]?.por).filter(x=>x!=null));if(ps.size===1)R.por=[...ps][0]}
   /* começo da frase sem palavra-chave = o lugar */const ln=lead.join(' ').replace(/^(no|na|em|ao|o|a)\s+/i,'').replace(/[.,]+$/,'').trim();
-  if(ln){const c=(ctx.cands||[]).find(x=>{const a=fnorm(x.nome),b=fnorm(ln);return a&&b&&(a.includes(b)||b.includes(a.replace(/^(posto|restaurante|hotel)\s+/,'')))});if(c){R.onde=c.id;R.ondeNome=c.nome}else{R.onde='outro';R.ondeNome=ln.replace(/(^|\s)\S/g,m=>m.toUpperCase())}}
-  /* o que entendeu, para mostrar */const E=[];if(R.ondeNome)E.push('<b>'+esc(R.ondeNome)+'</b>');if(R.hod)E.push('hodômetro <b>'+nf(R.hod)+'</b>');
-  R.acts.forEach(k=>{const v=R.v[k]||{},nm=k==='refeicao'?(v.ref==='lanche'?'Lanche':v.ref==='almoco'?'Almoço':'Refeição'):PACTN[k];let s='<b>'+nm+'</b>';if(v.litros)s+=' '+nf(v.litros,v.litros%1?1:0)+' L';if(v.valor)s+=' <b>'+brl(v.valor)+'</b>';if(k==='abastecimento'&&v.cheio===false)s+=' · não completou';E.push(s)});
+  if(ln){const c=(ctx.cands||[]).find(x=>{const a=fnorm(x.nome),b=fnorm(ln);return a&&b&&(a.includes(b)||b.includes(a.replace(/^(posto|restaurante|hotel)\s+/,'')))});if(c){R.onde=c.id;R.ondeNome=c.nome}else{R.onde='outro';R.ondeNome=ln.replace(/(^|\s)\S/g,m=>m.toUpperCase()).replace(/ (Do|Da|De|Dos|Das) /g,m=>m.toLowerCase())}}
+  const E=[];if(R.ondeNome)E.push('<b>'+esc(R.ondeNome)+'</b>');if(R.hora)E.push('às <b>'+R.hora+'</b>');if(R.hod)E.push('hodômetro <b>'+nf(R.hod)+'</b>');
+  const multi=R.acts.some(k=>R.v[k]?.por!=null)&&R.por==null;
+  R.acts.forEach(k=>{const v=R.v[k]||{},nm=k==='refeicao'?(v.ref==='lanche'?'Lanche':v.ref==='almoco'?'Almoço':'Refeição'):PACTN[k];let s='<b>'+nm+'</b>';if(v.litros)s+=' '+String(+(+v.litros).toFixed(3)).replace('.',',')+' L';if(v.valor)s+=' <b>'+brl(v.valor)+'</b>'+(v.soma?' ('+v.soma.map(x=>nf(x,2)).join(' + ')+')':'');if(k==='abastecimento')s+=v.cheio===false?' · não completou':' · tanque cheio';if(multi&&v.por!=null&&ctx.pessoas)s+=' · pagou '+esc(ctx.pessoas[v.por]||'');E.push(s)});
   if(R.por!=null&&ctx.pessoas)E.push('pagou <b>'+esc(ctx.pessoas[R.por]||'')+'</b>');R.ent=E;return R}
-/* põe o que entendeu nos campos da PARADA / Saindo / Acrescentar */
-function falaApply(){const t=T(),box=$('#pFalaMsg'),txt=val('pFala');if(!box)return;if(!txt.trim()){box.innerHTML='';return}
+/* põe o que entendeu nos campos: só mexe no que a frase mudou (não desfaz a correção à mão) e desfaz o que a frase deixou de dizer */
+function falaApply(){const t=T(),box=$('#pFalaMsg'),txt=val('pFala');if(!box)return;
   const cands=[...document.querySelectorAll('#sheet .chips[data-name=pOnde] button')].filter(b=>b.dataset.v!=='outro').map(b=>({id:b.dataset.v,nome:b.textContent}));
-  const R=parseFala(txt,{pessoas:t.pessoas,cands});const clickOn=(name,v,on)=>{const b=document.querySelector(`#sheet .chips[data-name=${name}] button[data-v="${v}"]`);if(b&&b.classList.contains('on')!==on)b.click()};const setF=(id,v)=>{const e=$('#'+id);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}};
-  if(R.onde&&$('#pOndeBox')){ui.pOndeAuto=false;clickOn('pOnde',R.onde,true);if(R.onde==='outro'&&R.ondeNome)setF('rLocal',R.ondeNome)}
-  if(R.hod&&$('#rHod'))setF('rHod',String(R.hod));
-  if(R.acts.length&&ui.pMode!=='sai'||R.acts.some(k=>!chipVals('pAct').includes(k))){$('#pActW')?.classList.remove('hid');R.acts.forEach(k=>clickOn('pAct',k,true))}
-  let anyV=false;for(const k of R.acts){const v=R.v[k]||{};if(k==='abastecimento'){if(v.litros)setF('pLit',nf(v.litros,v.litros%1?3:0).replace(/\./g,''));if(v.cheio!=null)clickOn('pCheio','1',v.cheio)}if(k==='refeicao'&&v.ref)clickOn('pRef',v.ref,true);if(v.valor){setF('pV_'+k,nf(v.valor,2).replace(/\./g,''));anyV=true}}
-  if(R.por!=null){clickOn('pPay',String(R.por),true);$('#pPayW')?.classList.remove('hid')}
-  if(anyV&&ui.pMode==='cheg'){ui.pShowVals=true;paradaSync()}
-  box.innerHTML=(R.ent.length?`<div class="gmsg okk" style="margin-top:6px">Entendi: ${R.ent.join(' · ')}</div>`:'')+(R.nao.length?`<div class="xs" style="color:var(--or);margin-top:4px">Não entendi: "${esc(R.nao.join('", "'))}"</div>`:'')+(!R.ent.length&&!R.nao.length?'':'')}
+  const R=parseFala(txt,{pessoas:t.pessoas,cands});const prev=ui.falaSet||{},now={};
+  const chipSet=(name,v,on)=>{const b=document.querySelector(`#sheet .chips[data-name=${name}] button[data-v="${v}"]`);if(b&&b.classList.contains('on')!==on)b.click()};
+  const want=(key,v)=>{now[key]=v};
+  if(R.onde&&$('#pOndeBox'))want('onde',R.onde+'|'+(R.ondeNome||''));if(R.hod&&$('#rHod'))want('rHod',String(R.hod));if(R.hora&&$('#rTs'))want('hora',R.hora);
+  R.acts.forEach(k=>{want('act:'+k,1);const v=R.v[k]||{};if(k==='abastecimento'){if(v.litros)want('pLit',String(+(+v.litros).toFixed(3)).replace('.',','));if(v.cheio!=null)want('cheio',v.cheio?1:0)}if(k==='refeicao'&&v.ref)want('ref',v.ref);if(v.valor!=null)want('pV_'+k,nf(v.valor,2).replace(/\./g,''))});
+  if(R.por!=null)want('por',String(R.por));
+  /* aplica o que mudou */
+  for(const [key,v] of Object.entries(now)){if(prev[key]===v)continue;
+    if(key==='onde'){const [id,nm]=v.split('|');ui.pOndeAuto=false;chipSet('pOnde',id,true);if(id==='outro'&&nm){const e=$('#rLocal');if(e){e.value=nm;e.dispatchEvent(new Event('input',{bubbles:true}))}}}
+    else if(key==='hora'){const e=$('#rTs');if(e){e.value=String(e.value||nowL()).slice(0,11)+v;e.dispatchEvent(new Event('input',{bubbles:true}))}}
+    else if(key.startsWith('act:')){$('#pActW')?.classList.remove('hid');chipSet('pAct',key.slice(4),true)}
+    else if(key==='cheio')chipSet('pCheio','1',!!v);else if(key==='ref')chipSet('pRef',v,true);else if(key==='por'){chipSet('pPay',v,true);$('#pPayW')?.classList.remove('hid')}
+    else{const e=$('#'+key);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}}}
+  /* desfaz o que a frase dizia antes e não diz mais (se ninguém mexeu) */
+  for(const [key,v] of Object.entries(prev)){if(key in now)continue;
+    if(key.startsWith('act:'))chipSet('pAct',key.slice(4),false);else if(key==='onde'){}else if(key==='cheio'||key==='ref'||key==='por'||key==='hora'){}else{const e=$('#'+key);if(e&&e.value===v){e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}}}
+  ui.falaSet=now;ui.falaPorBy=null;
+  const by={};R.acts.forEach(k=>{if(R.v[k]?.por!=null)by[k]=R.v[k].por});if(Object.keys(by).length&&R.por==null){ui.falaPorBy=by;const l=$('#pPayLbl');if(l)l.textContent='como na frase';$('#pPayW')?.classList.remove('hid')}
+  if(R.acts.some(k=>R.v[k]?.valor!=null)&&ui.pMode==='cheg'){ui.pShowVals=true;paradaSync()}
+  box.innerHTML=!txt.trim()?'':(R.ent.length?`<div class="gmsg okk" style="margin-top:6px">Entendi: ${R.ent.join(' · ')}</div>`:'')+(R.nao.length?`<div class="xs" style="color:var(--or);margin-top:4px">Não entendi: "${esc(R.nao.join('", "'))}"</div>`:'')}
 function falaBox(id){return `<button type="button" class="btn" style="width:100%;min-height:60px;font-size:21px" data-act="falar" data-t="${id}">${ic('mic',22)}Falar</button><div class="xs mu" style="text-align:center;margin:4px 0">toque, fale e espere · ou escreva abaixo</div><textarea class="inp" id="${id}" style="height:64px;font-size:17px" placeholder="Ex.: abasteci 40 litros 280 reais, almoço 85,90, pagou Ari"></textarea><div id="${id}Msg"></div>`}
 /* microfone: plugin de voz do Android (APK) ou o do navegador */
 let falaOn=null;
@@ -1283,27 +1320,28 @@ function pendList(t){if(!t||!['andamento','concluida'].includes(t.status))return
     if(r.tipo==='chegada'&&!(+r.hod>0)&&!r.semHod){const d=t.dias.find(dd=>dd.paradas.some(q=>q.id===r.pid));if(d&&!isDest(d))out.push({id:r.id+':hod',k:'hod',r,nm:nmOf(r),q:'Hodômetro na chegada em '+nmOf(r)+'?'})}}
   return out.sort((a,b)=>String(a.r.ts).localeCompare(String(b.r.ts)))}
 /* resposta falada ou escrita numa pergunta do "O que falta" */
-function pendFala(){const t=T(),q=ui.pendQ,box=$('#pFalaMsg'),txt=val('pFala');if(!q||!box)return;if(!txt.trim()){box.innerHTML='';return}const R=parseFala(txt,{pessoas:t.pessoas});const setF=(id,v)=>{const e=$('#'+id);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}};const E=[];
-  const nums=String(txt).replace(/(\d)\s*,\s*(\d)/g,'$1,$2').split(/\s+/).map(w=>fnum(w.replace(/[.,]+$/,''))).filter(n=>n!=null);
-  if(q.k==='hod'){const n=R.hod||nums.find(x=>x>=100);if(n){setF('rHod',String(Math.round(n)));E.push('hodômetro <b>'+nf(Math.round(n))+'</b>')}}
-  else{const v=R.v[q.act]||{};const lit=(R.v.abastecimento||{}).litros;let val0=v.valor||Object.values(R.v).map(x=>x.valor).find(Boolean)||nums.find(n=>n!==lit&&n!==R.hod);
-    if(q.act==='abastecimento'&&lit){setF('pLit',nf(lit,lit%1?3:0).replace(/\./g,''));E.push('<b>'+nf(lit,lit%1?1:0)+' L</b>')}
-    if(val0){setF('pV_'+q.act,nf(val0,2).replace(/\./g,''));E.push('<b>'+brl(val0)+'</b>')}
-    if(q.act==='abastecimento'&&(R.v.abastecimento||{}).cheio!=null){const b=document.querySelector('#sheet .chips[data-name=pCheio] button');if(b&&b.classList.contains('on')!==R.v.abastecimento.cheio)b.click();if(!R.v.abastecimento.cheio)E.push('não completou')}
+function pendFala(){const t=T(),q=ui.pendQ,box=$('#pFalaMsg'),txt=val('pFala');if(!q||!box)return;if(!txt.trim()){box.innerHTML='';return}
+  /* a pergunta já diz do que é: a resposta "45 reais" vira "compras 45 reais" */const CW={abastecimento:'abasteci',refeicao:'refeição',pedagio:'pedágio',compras:'compras',passeio:'passeio',outro:'outro'};
+  const R=parseFala((q.k==='hod'?'hodômetro ':(CW[q.act]||'outro')+' ')+txt,{pessoas:t.pessoas});const setF=(id,v)=>{const e=$('#'+id);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}};const E=[];
+  if(q.k==='hod'){if(R.hod){setF('rHod',String(R.hod));E.push('hodômetro <b>'+nf(R.hod)+'</b>')}}
+  else{const v=R.v[q.act]||{};if(q.act==='abastecimento'&&v.litros){setF('pLit',String(+(+v.litros).toFixed(3)).replace('.',','));E.push('<b>'+String(+(+v.litros).toFixed(3)).replace('.',',')+' L</b>')}
+    if(v.valor!=null){setF('pV_'+q.act,nf(v.valor,2).replace(/\./g,''));E.push('<b>'+brl(v.valor)+'</b>')}
+    if(q.act==='refeicao'&&v.ref){const b=document.querySelector(`#sheet .chips[data-name=pRef] button[data-v="${v.ref}"]`);if(b&&!b.classList.contains('on'))b.click();E.push(v.ref==='lanche'?'lanche':'almoço')}
+    if(q.act==='abastecimento'&&v.cheio!=null){const b=document.querySelector('#sheet .chips[data-name=pCheio] button');if(b&&b.classList.contains('on')!==v.cheio)b.click();E.push(v.cheio?'tanque cheio':'não completou')}
     if(R.por!=null){const b=document.querySelector(`#sheet .chips[data-name=pPay] button[data-v="${R.por}"]`);if(b&&!b.classList.contains('on'))b.click();const l=$('#pPayLbl');if(l)l.textContent=t.pessoas[R.por]||'';E.push('pagou <b>'+esc(t.pessoas[R.por]||'')+'</b>')}}
-  box.innerHTML=E.length?`<div class="gmsg okk" style="margin-top:6px">Entendi: ${E.join(' · ')}</div>`:`<div class="xs" style="color:var(--or);margin-top:4px">Não entendi. Diga só o número, ex.: "85,90" ou "pagou Ari".</div>`}
+  box.innerHTML=(E.length?`<div class="gmsg okk" style="margin-top:6px">Entendi: ${E.join(' · ')}</div>`:'')+(R.nao.length||!E.length?`<div class="xs" style="color:var(--or);margin-top:4px">${R.nao.length?'Não entendi: "'+esc(R.nao.join('", "'))+'"':'Não entendi. Diga o número, ex.: "85,90" ou "pagou Ari".'}</div>`:'')}
 function pendCard(t){const L=pendList(t).filter(x=>!(ui.pendSkip||[]).includes(x.id));if(!L.length)return '';return `<button type="button" class="btn o" style="width:100%;margin:0 0 10px;justify-content:space-between;border-color:var(--a)" data-act="pendOpen"><span>${ic('warn',20)}Falta${L.length>1?'m':''} ${L.length} coisa${L.length>1?'s':''}</span><span style="color:var(--a)">responder ›</span></button>`}
-function openPend(){const t=T();if(!t)return;const all=pendList(t),L=all.filter(x=>!(ui.pendSkip||[]).includes(x.id));if(!L.length){ui.pendSkip=[];toast('Nada faltando.');render();return}const q=L[0];ui.pendQ=q;
-  let h=`<div class="xs mu">1 de ${L.length}</div><div style="font-size:21px;font-weight:700;margin:6px 0 10px">${esc(q.q)}</div>`+falaBox('pFala');
-  if(q.k==='gasto'){h+=(q.act==='abastecimento'?`<div class="g2">${fld('pLit','Litros','','text','inputmode="decimal"')}${fld('pV_abastecimento','Valor (R$)','','text','inputmode="decimal" data-cents="1" placeholder="0,00"')}</div><div class="chips" data-name="pCheio" data-multi="1"><button type="button" data-v="1" class="on">Tanque cheio</button></div>`:q.act==='refeicao'?`<div class="chips" data-name="pRef">${REFK.map(([v,x])=>`<button type="button" data-v="${v}" class="${(+String(q.r.ts).slice(11,13)<11||(+String(q.r.ts).slice(11,13)>=15&&+String(q.r.ts).slice(11,13)<18)?'lanche':'almoco')===v?'on':''}">${x}</button>`).join('')}</div>${fld('pV_refeicao','Valor (R$)','','text','inputmode="decimal" data-cents="1" placeholder="0,00"')}`:fld('pV_'+q.act,'Valor (R$)','','text','inputmode="decimal" data-cents="1" placeholder="0,00"'))+pPayLine(t,true)}
+function openPend(){const t=T();if(!t)return;const all=pendList(t),L=all.filter(x=>!(ui.pendSkip||[]).includes(x.id));if(!L.length){const sk=all.length;ui.pendSkip=[];ui.pendDone=0;toast(sk?(sk===1?'Ficou 1 coisa para depois: ela continua no Diário.':'Ficaram '+sk+' coisas para depois: elas continuam no Diário.'):'Pronto, nada faltando.');render();return}const q=L[0];ui.pendQ=q;const dn=ui.pendDone||0;
+  let h=`<div class="xs mu">${dn+1} de ${dn+L.length}</div><div style="font-size:21px;font-weight:700;margin:6px 0 10px">${esc(q.q)}</div>`+falaBox('pFala');
+  if(q.k==='gasto'){h+=(q.act==='abastecimento'?`<div class="g2">${fld('pLit','Litros','','text','inputmode="decimal"')}${fld('pV_abastecimento','Valor (R$)','','text','inputmode="decimal" data-cents="1" placeholder="0,00"')}</div><div class="chips" data-name="pCheio" data-multi="1"><button type="button" data-v="1" class="on">Tanque cheio</button></div>`:q.act==='refeicao'?`<div class="chips" data-name="pRef">${REFK.map(([v,x])=>`<button type="button" data-v="${v}" class="${(+String(q.r.ts).slice(11,13)<11||(+String(q.r.ts).slice(11,13)>=15&&+String(q.r.ts).slice(11,13)<18)?'lanche':'almoco')===v?'on':''}">${x}</button>`).join('')}</div>${fld('pV_refeicao','Valor (R$)','','text','inputmode="decimal" data-cents="1" placeholder="0,00"')}`:fld('pV_'+q.act,'Valor (R$)','','text','inputmode="decimal" data-cents="1" placeholder="0,00"'))+pPayLine(t,true,(()=>{const g=(t.regs||[]).find(x=>x.tipo==='gasto'&&x.em===q.key&&x.por!=null);return g?+g.por:payIdx(t)[0]})())}
   else h+=fld('rHod','Hodômetro','','text','inputmode="numeric"');
   if(L.length>1)h+=`<div class="xs mu" style="margin-top:8px">Depois: ${esc(L.slice(1,3).map(x=>x.q.replace(/\?$/,'')).join(' · '))}${L.length>3?' …':''}</div>`;
   h+=`<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn o s" style="flex:1" data-act="pendPula">Pular</button>${q.k==='gasto'?'<button type="button" class="btn o s" style="flex:1" data-act="pendSem">Não houve gasto</button>':'<button type="button" class="btn o s" style="flex:1" data-act="pendSem">Não anotei</button>'}</div>`;
   ui.pMode='pend';openSheet('O que falta',h,()=>{const t=T(),q=ui.pendQ;if(!q)return true;
-    if(q.k==='hod'){const v=pn(val('rHod'));if(!(v>0)){toast('Digite o hodômetro.');return false}q.r.hod=v;save();setTimeout(openPend,80);return true}
+    if(q.k==='hod'){const v=pn(val('rHod'));if(!(v>0)){toast('Digite o hodômetro.');return false}q.r.hod=v;save();ui.pendDone=(ui.pendDone||0)+1;setTimeout(openPend,80);return true}
     const ts=(q.r.tipo==='extra'&&q.r.ate)||(()=>{const s=(t.regs||[]).find(x=>x.tipo==='saida'&&x.pid===q.r.pid&&x.ts>=q.r.ts);return s?s.ts:q.r.ts})();
     const fake=document.createElement('div');fake.className='chips';fake.dataset.name='pAct';fake.innerHTML=`<button class="on" data-v="${q.act}"></button>`;fake.style.display='none';$('#sheet .fs').appendChild(fake);
-    const g=paradaGastos(t,q.key,ts,q.nm,q.r.gps,+q.r.hod||0);fake.remove();if(!g)return false;if(!g.length){toast('Digite o valor, ou toque em Não houve gasto.');return false}t.regs.push(...g);save();toast('Anotado · '+brl(g[0].valor));setTimeout(openPend,80);return true},{ok:'Responder',nofocus:true})}
+    const g=paradaGastos(t,q.key,ts,q.nm,q.r.gps,+q.r.hod||0);fake.remove();if(!g)return false;if(!g.length){toast('Digite o valor, ou toque em Não houve gasto.');return false}t.regs.push(...g);save();ui.pendDone=(ui.pendDone||0)+1;toast('Anotado · '+brl(g[0].valor));setTimeout(openPend,80);return true},{ok:'Responder',nofocus:true})}
 
 /* o que foi marcado na chegada e ainda não tem gasto nesta parada (descanso não tem gasto) */
 function stopPend(t,SN){if(!SN)return [];const G=(t.regs||[]).filter(r=>r.tipo==='gasto'&&r.em===SN.key);return (SN.r.acts||[]).filter(k=>k!=='descanso'&&PACTN[k]&&!(SN.r.semGasto||[]).includes(k)&&!G.some(g=>g.cat===PCAT[k]||(k==='abastecimento'&&g.cat==='combustivel')))}
@@ -1329,8 +1367,8 @@ function paradaSync(){{const om=chipVal('pOnde');if(ui.pOnde&&om&&om!==ui.pOnde&
 /* 22/12 (Rubens, modelo aprovado): a parada em duas telas curtas — chegada sem valores; saída com os gastos e "Pagou" numa linha */
 const PLINE='style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--ln)"';
 function pTsLine(v,extra){ui.pTs0=v;return `<div ${PLINE}><span class="sm"><span id="pTsPre">Agora</span> · <b id="pTsLbl">${hhmm(v)}</b>${extra||''}</span><a href="#" data-act="pTsMudar" style="color:var(--a)">mudar</a></div><div id="pTsBox" class="hid">${fld('rTs','Hora',v,'datetime-local')}</div>`}
-function pPayLine(t,show){const lp=[...(t.regs||[])].filter(r=>r.tipo==='gasto'&&r.por!=null).pop(),v=payDef(t,lp?+lp.por:0),L=payIdx(t,v);return `<div id="pPayW" class="${show?'':'hid'}"><div ${PLINE}><span class="sm">Pagou: <b id="pPayLbl">${esc(t.pessoas[v]||'')}</b></span>${L.length>1?'<a href="#" data-act="pPayTroca" style="color:var(--a)">trocar</a>':''}</div><div id="pPayBox" class="hid"><div class="chips" data-name="pPay">${L.map(i=>`<button type="button" data-v="${i}" class="${i===v?'on':''}">${esc(t.pessoas[i])}</button>`).join('')}</div></div></div>`}
-function paradaGastos(t,key,ts,nm,gps,hod){const out=[],acts=chipVals('pAct'),dia=seqDay(t,ts);for(const k of acts){if(k==='descanso')continue;const v=pn(val('pV_'+k)),por=+(chipVal('pPay')??chipVal('pP_'+k)??0);
+function pPayLine(t,show,def){const lp=[...(t.regs||[])].filter(r=>r.tipo==='gasto'&&r.por!=null).pop(),v=payDef(t,def!=null?def:lp?+lp.por:0),L=payIdx(t,v);return `<div id="pPayW" class="${show?'':'hid'}"><div ${PLINE}><span class="sm">Pagou: <b id="pPayLbl">${esc(t.pessoas[v]||'')}</b></span>${L.length>1?'<a href="#" data-act="pPayTroca" style="color:var(--a)">trocar</a>':''}</div><div id="pPayBox" class="hid"><div class="chips" data-name="pPay">${L.map(i=>`<button type="button" data-v="${i}" class="${i===v?'on':''}">${esc(t.pessoas[i])}</button>`).join('')}</div></div></div>`}
+function paradaGastos(t,key,ts,nm,gps,hod){const out=[],acts=chipVals('pAct'),dia=seqDay(t,ts);for(const k of acts){if(k==='descanso')continue;const v=pn(val('pV_'+k)),por=+((ui.falaPorBy&&ui.falaPorBy[k]!=null)?ui.falaPorBy[k]:(chipVal('pPay')??chipVal('pP_'+k)??0));
     if(k==='abastecimento'){const L=pn(val('pLit'));if(!(v>0)&&!(L>0))continue;if(!(v>0)){toast('Abastecer: falta o valor.');return null}if(!(L>0)){toast('Abastecer: faltam os litros (servem para o consumo).');return null}const o={id:uid(),ts,tipo:'gasto',cat:'combustivel',valor:v,moeda:'BRL',local:nm,por,nota:'',em:key,dia};if(L>0){o.litros=L;o.preco=+(v/L).toFixed(3)}if(hod>0)o.hod=hod;if(!chipVals('pCheio').length)o.cheio=false;if(gps)o.gps=gps;out.push(o);continue}
     if(!(v>0))continue;const o={id:uid(),ts,tipo:'gasto',cat:PCAT[k],valor:v,moeda:'BRL',local:nm,por,nota:k==='compras'?'Compras':k==='outro'?'Outro':'',em:key,dia};if(k==='refeicao')o.ref=chipVal('pRef')||'almoco';if(gps)o.gps=gps;out.push(o)}
   if(out.some(o=>o.valor>50000)){toast('Confira os valores.');return null}return out}
@@ -1348,7 +1386,7 @@ function openParada(t,mode,livre){const c=calc(t),na=nextAction(c),isAdd=mode===
   ui.pPreBy={};cands.forEach(it=>ui.pPreBy[it.p.id]=[it.p.tipo,...(it.p.tambem||[])].filter(k=>PACTN[k]));
   const estH=(()=>{if(!last)return 0;const lt=last.tipo==='extra'&&last.ate?last.ate:last.ts,mi=Math.max(0,(ms(nowL())-ms(lt))/60000),lm=nxP?legMin(nxP.p.trecho):0,v=nxP&&lm>0&&nxP.km>0?nxP.km/lm:1;return (+last.hod)+mi*v})();
   ui.pInfo={info,h0};const def0=!nxP?'outro':!h0||!info.some(f=>f.ok)?nxP.p.id:(pickOnde(ui.pInfo,estH)||'outro');ui.pOnde=def0;ui.pOndeAuto=true;
-  ui.pShowVals=false;h+=falaBox('pFala');
+  ui.pShowVals=false;ui.falaSet={};ui.falaPorBy=null;h+=falaBox('pFala');
   if(mode==='sai'){const n0=nowL();ui.pSaiFrom=String(cur.r.ts);h+=pTsLine(n0,' · <span id="pFic">ficaram '+fmin(Math.max(0,Math.round((ms(n0)-ms(cur.r.ts))/60000)))+'</span>')}
   else if(mode!=='add'){const isSug=it=>!it.p.addr&&!it.p.geo&&!!(it.p.est||it.p.sug||/^(perto de|na estrada)/i.test(it.p.local||''));const pl=cands.filter(it=>!isSug(it)),sg=cands.filter(isSug),bt=it=>`<button type="button" data-v="${it.p.id}" class="${def0===it.p.id?'on':''}">${esc(isSug(it)?String(short(it.p.local||'—')).replace(/^Perto/,'perto'):short(it.p.local||'—'))}</button>`,lbl=def0==='outro'?'Outro lugar':esc(short((cands.find(it=>it.p.id===def0)||{p:{}}).p.local||'—'));
     h+=pTsLine(nowL());
@@ -1360,7 +1398,7 @@ function openParada(t,mode,livre){const c=calc(t),na=nextAction(c),isAdd=mode===
   openSheet(mode==='sai'?'Saindo · '+short(cur.nm):mode==='add'?'Acrescentar nesta parada':'Parada',h,()=>{
     /* 22/12 (Rubens, modelo aprovado): o gasto da parada se lança no SAÍ */if(mode==='sai'){let ts=val('rTs')||nowL();if(val('rTs')&&val('rTs')!==ui.pTs0&&ts<String(cur.r.ts)){toast('A saída não pode ser antes da chegada ('+hhmm(cur.r.ts)+').');return false}if(ts<String(cur.r.ts))ts=String(cur.r.ts);const g=paradaGastos(t,cur.key,ts,cur.nm,cur.r.gps,+cur.r.hod||0);if(!g)return false;t.regs.push(...g);cur.r.acts=[...new Set([...(cur.r.acts||[]),...chipVals('pAct')])];if(cur.k==='ex')cur.r.motivo=cur.r.acts.map(k=>PACTN[k]).join(' + ');stopExit(t,cur,ts,g.length);return true}
     if(mode==='add'){const ts=nowL(),g=paradaGastos(t,cur.key,ts,cur.nm,cur.r.gps,0);if(!g)return false;if(!g.length&&!chipVals('pAct').length){toast('Marque o que fizeram.');return false}t.regs.push(...g);cur.r.acts=[...new Set([...(cur.r.acts||[]),...chipVals('pAct')])];if(cur.k==='ex')cur.r.motivo=cur.r.acts.map(k=>PACTN[k]).join(' + ');if(!t.lock&&cur.it&&cur.it.p.tipo==='refeicao'&&chipVals('pAct').includes('refeicao'))cur.it.p.ref=chipVal('pRef')||cur.it.p.ref;toast('Acrescentado na parada');return true}
-    const ts=val('rTs')||nowL(),hod=pn(val('rHod'))||0,onde=chipVal('pOnde')||'outro',acts=chipVals('pAct')/* 22/12: na chegada o Abastecer é intenção; o valor vem no SAÍ */,pedO=acts.length===1&&acts[0]==='pedagio',near=Math.abs(ms(ts)-Date.now())<=30*60000;let o;if(mode!=='add'&&!livre&&!pedO&&!(hod>0)){toast('Digite o hodômetro.');$('#rHod')?.focus();return false}/* 15/12 (Rubens): hodômetro obrigatório na PARADA */if(onde==='outro'&&!pedO&&!(val('rLocal')||'').trim()&&!(ui.gps&&ui.gps.label)){toast('Dê um nome ao lugar (ex.: Posto Graal).');return false}if(onde==='outro'&&!acts.length){toast('Marque o que fizeram nesta parada.');return false}
+    const ts=val('rTs')||nowL(),hod=pn(val('rHod'))||0,onde=chipVal('pOnde')||'outro',acts=chipVals('pAct')/* 22/12: na chegada o Abastecer é intenção; o valor vem no SAÍ */,pedO=acts.length===1&&acts[0]==='pedagio',near=Math.abs(ms(ts)-Date.now())<=30*60000;let o;if(mode!=='add'&&!livre&&!pedO&&!(hod>0)){toast('Falta o hodômetro: digite, ou diga "hodômetro 228620".');$('#rHod')?.focus();return false}/* 15/12 (Rubens): hodômetro obrigatório na PARADA */if(onde==='outro'&&!pedO&&!(val('rLocal')||'').trim()&&!(ui.gps&&ui.gps.label)){toast('Dê um nome ao lugar (ex.: Posto Graal).');return false}if(onde==='outro'&&!acts.length){toast('Marque o que fizeram nesta parada.');return false}
     if(onde!=='outro'){o={id:uid(),ts,tipo:'chegada',pid:onde,hod,acts}}else{const nm=(val('rLocal')||'').trim()||(ui.gps&&ui.gps.label)||(pedO?'Pedágio':'Parada');o={id:uid(),ts,tipo:'extra',local:nm,motivo:acts.map(k=>PACTN[k]).join(' + ')||'Parada',acts,hod,dia:seqDay(t,ts)}}
     if(ui.gps&&near)o.gps=ui.gps;if(hod>0){const bad=hodCheck(t,o);if(bad){toast(bad);return false}}
     const key=o.tipo==='chegada'?o.pid:'r:'+o.id,nm=o.tipo==='chegada'?short(((c.items.find(x=>x.p.id===o.pid)||nxP).p.local)||''):o.local;const g=paradaGastos(t,key,ts,nm,o.gps,hod);if(!g)return false;
@@ -2214,12 +2252,12 @@ case 'dayMore':{if(!t||t.lock)break;const i=+el.dataset.i,e=dayEnd(t.dias[i]);co
   case 'paradaAdd':openParada(t,'add');break;
   case 'paradaSai':{const SN=stopNow(t,calc(t));if(SN){if(stopPend(t,SN).length){openParada(t,'sai');break}stopExit(t,SN,nowL(),0);save();render()}break}
   case 'falar':falar(el,el.dataset.t);break;
-  case 'pendOpen':ui.pendSkip=[];openPend();break;
-  case 'pendPula':{const q=ui.pendQ;if(q){ui.pendSkip=[...(ui.pendSkip||[]),q.id]}closeSheet();setTimeout(openPend,80);break}
-  case 'pendSem':{const q=ui.pendQ;if(q){if(q.k==='gasto'){q.r.semGasto=[...new Set([...(q.r.semGasto||[]),q.act])]}else q.r.semHod=1;save()}closeSheet();setTimeout(openPend,80);break}
+  case 'pendOpen':ui.pendSkip=[];ui.pendDone=0;closeSheet();setTimeout(openPend,60);break;
+  case 'pendPula':{const q=ui.pendQ;if(q){ui.pendSkip=[...(ui.pendSkip||[]),q.id];ui.pendDone=(ui.pendDone||0)+1}closeSheet();setTimeout(openPend,80);break}
+  case 'pendSem':{const q=ui.pendQ;if(q){ui.pendDone=(ui.pendDone||0)+1;if(q.k==='gasto'){q.r.semGasto=[...new Set([...(q.r.semGasto||[]),q.act])]}else q.r.semHod=1;save()}closeSheet();setTimeout(openPend,80);break}
   case 'pTsMudar':{$('#pTsBox')?.classList.toggle('hid');break}
   case 'pOndeTroca':{$('#pOndeBox')?.classList.toggle('hid');break}
-  case 'pPayTroca':{$('#pPayBox')?.classList.toggle('hid');break}
+  case 'pPayTroca':{ui.falaPorBy=null;$('#pPayBox')?.classList.toggle('hid');break}
   case 'pActShow':{$('#pActW')?.classList.remove('hid');el.closest('div')?.classList.add('hid');break}
   case 'fechSai':{closeSheet();const SN=stopNow(t,calc(t));if(SN){if(stopPend(t,SN).length)setTimeout(()=>openParada(t,'sai'),80);else{stopExit(t,SN,nowL(),0);save();render()}}break}
   case 'paradaSaiSem':{const SN=stopNow(t,calc(t));if(SN){const ts=val('rTs')||nowL();if(val('rTs')&&val('rTs')!==ui.pTs0&&ts<String(SN.r.ts)){toast('A saída não pode ser antes da chegada ('+hhmm(SN.r.ts)+').');break}closeSheet();stopExit(t,SN,ts,0);save();render()}break}
