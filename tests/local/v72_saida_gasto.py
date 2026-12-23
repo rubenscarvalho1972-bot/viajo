@@ -35,5 +35,13 @@ pg.reload();pg.wait_for_timeout(1300);pg.click('#app [data-act=paradaSai]');pg.w
 chk('planejada: SAÍ pergunta',pg.locator('#ov.show').count()==1 and 'Saindo' in pg.inner_text('#shT'))
 pg.locator('#pV_compras').press_sequentially('30');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(700)
 t=st();chk('planejada: saída + compras',any(r['tipo']=='saida' and r.get('pid')==[r2 for r2 in t['regs'] if r2['id']=='c1'][0]['pid'] for r in t['regs']) and any(r['tipo']=='gasto' and r['valor']==30 for r in t['regs']),t['regs'])
+# 22/12 usuário novo: saída antes da chegada é recusada; "ficaram" acompanha a hora; encerrar parado avisa
+setup(['refeicao']);pg.click('#app [data-act=paradaSai]');pg.wait_for_timeout(600);pg.click('#sheet [data-act=pTsMudar]')
+pg.fill('#rTs','2026-12-22T09:20');pg.wait_for_timeout(300);chk('ficaram acompanha a hora','ficaram 30 min' in pg.inner_text('#sheet'),pg.inner_text('#sheet')[:200])
+pg.fill('#rTs','2026-12-22T08:40');pg.wait_for_timeout(300);chk('antes da chegada aparece','antes da chegada' in pg.inner_text('#sheet'))
+pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(500);t=st();x=[r for r in t['regs'] if r['id']=='x1'][0];chk('saída antes da chegada recusada',not x.get('ate'),x)
+pg.keyboard.press('Escape');pg.wait_for_timeout(300);setup(['refeicao'])
+pg.click('#app [data-act=fech]');pg.wait_for_timeout(700);chk('encerrar parado avisa e oferece o SAÍ','ainda estão parados' in pg.inner_text('#sheet') and pg.locator('#sheet [data-act=fechSai]').count()==1,pg.inner_text('#sheet')[:300])
+pg.click('#sheet [data-act=fechSai]');pg.wait_for_timeout(700);chk('Fazer o SAÍ abre Saindo','Saindo' in pg.inner_text('#shT'))
 chk('sem erros',not errs,errs)
 print(f'{ok}/{N}');b.close();pw.stop()
