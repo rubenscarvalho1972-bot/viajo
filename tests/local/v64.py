@@ -33,7 +33,11 @@ if pg.locator('#ov.show').count():pg.locator('#sheet [data-act=sheetOk]').click(
 ok('2A: depois do SAÍ volta o PARADA',pg.locator('#app [data-act=parada][data-livre="1"]').count()==1)
 # encerrar o dia livre com hodômetro
 pg.locator('#app [data-act=fech]').first.click();pg.wait_for_timeout(800);foto(pg,'4_encerrar_livre')
-ok('2A: Encerrar o dia livre pede "Hodômetro agora"',pg.locator('#fHodL').count()==1 and 'último: 1.311' in (pg.get_attribute('#fHodL','placeholder') or ''),pg.inner_text('#sheet')[:300])
+ok('2A: Encerrar o dia livre pede "Hodômetro agora" (24/12: já com o último, no topo)',pg.locator('#fHodL').count()==1 and pg.input_value('#fHodL')=='1311',pg.inner_text('#sheet')[:300])
+ok('24/12: hodômetro no topo do Encerrar',pg.evaluate("(()=>{const h=document.querySelector('#fHodL'),r=document.querySelector('#sheet .card, #sheet table, #sheet [data-act=relOpen]');return !!h&&!!r&&(h.compareDocumentPosition(r)&4)>0})()"))
+ok('24/12: mostra "Rodou hoje: 0 km · confira"','Rodou hoje: 0 km' in pg.inner_text('#fHodLRod'),pg.inner_text('#fHodLRod'))
+pg.fill('#fHodL','1352');pg.wait_for_timeout(200)
+ok('24/12: ao digitar vira "Rodou hoje: 41 km"','Rodou hoje: 41 km' in pg.inner_text('#fHodLRod'),pg.inner_text('#fHodLRod'))
 pg.fill('#fHodL','1200');pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(500)
 ok('2A: hodômetro menor que o último é recusado',pg.locator('#ov.show').count()==1)
 pg.fill('#fHodL','1352');pg.locator('#sheet [data-act=sheetOk]').click();pg.wait_for_timeout(900)
