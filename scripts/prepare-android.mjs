@@ -22,7 +22,7 @@ write(gradle, g);
 // 2) permissões de localização (plugin de GPS)
 const manPath = path.join(MAIN, 'AndroidManifest.xml');
 let man = read(manPath);
-for (const p of ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'RECORD_AUDIO']) {
+for (const p of ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'RECORD_AUDIO', 'VIBRATE']) {
   if (!man.includes(`android.permission.${p}`)) man = man.replace('</manifest>', `    <uses-permission android:name="android.permission.${p}" />\n</manifest>`);
 }
 /* 23/12: o botão Falar usa o reconhecimento de voz do Android (Android 11+ precisa ver o serviço) */
