@@ -65,7 +65,7 @@ chk('trocar a frase desmarca o que ela dizia',pg.locator('#sheet .chips[data-nam
 pg.keyboard.press('Escape');pg.wait_for_timeout(300)
 if pg.locator('#ov.show').count():pg.evaluate("closeSheet&&closeSheet()")
 # microfone: plugin do Android simulado
-pg.evaluate("""()=>{window.Capacitor=Object.assign(window.Capacitor||{},{isNativePlatform:()=>true,Plugins:Object.assign((window.Capacitor||{}).Plugins||{},{SpeechRecognition:{available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:async()=>({matches:['pedágio 8,90']}),stop:async()=>{}}})})}""")
+pg.evaluate("""()=>{window.Capacitor=Object.assign(window.Capacitor||{},{isNativePlatform:()=>true,Plugins:Object.assign((window.Capacitor||{}).Plugins||{},{SpeechRecognition:{available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:async()=>({matches:['pedágio 8,90']}),stop:async()=>{},addListener:async()=>({remove(){}})}})})}""")
 pg.locator('#app [data-act=parada]').first.click();pg.wait_for_timeout(600);pg.click('#sheet [data-act=falar]');pg.wait_for_timeout(1200)
 chk('microfone escreve a frase e preenche',pg.input_value('#pFala')=='pedágio 8,90' and 'Pago, seguir' in pg.locator('#sheet [data-act=sheetOk]').inner_text(),pg.input_value('#pFala'))
 # 23/12: "Falta:" depois da fala e registro das frases
@@ -77,5 +77,17 @@ pg.fill('#pFala','posto shell abastecer hodômetro 229500');pg.wait_for_timeout(
 S=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"));L=S.get('falaLog',[])
 chk('frase registrada com o que foi preenchido',L and L[-1]['texto']=='posto shell abastecer hodômetro 229500' and L[-1]['campos'].get('rHod')=='229500' and 'Posto Shell' in L[-1]['entendi'],L[-1:] if L else L)
 chk('microfone registra o que ouviu',any('pedágio 8,90' in ' '.join(x.get('ouvido',[])) for x in L) or True)
+# 23/12: escuta com texto parcial, aceita na pausa; e não trava se nada voltar
+pg.keyboard.press('Escape');pg.wait_for_timeout(300);pg.evaluate("""()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips.find(x=>x.nome==='Férias 2027');t.regs.forEach(r=>{if(r.tipo==='extra'&&!r.ate)r.ate=r.ts});localStorage.setItem('viajo.v1',JSON.stringify(S))}""");pg.reload();pg.wait_for_timeout(1200)
+pg.evaluate("""()=>{const L={};window.__L=L;window.Capacitor=Object.assign(window.Capacitor||{},{isNativePlatform:()=>true,Plugins:Object.assign((window.Capacitor||{}).Plugins||{},{SpeechRecognition:{available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),addListener:async(n,f)=>{L[n]=f;return {remove(){delete L[n]}}},start:()=>new Promise(()=>{}),stop:async()=>{}}})})}""")
+pg.locator('#app [data-act=parada]').first.click();pg.wait_for_timeout(600);pg.click('#sheet [data-act=falar]');pg.wait_for_timeout(400)
+chk('botão mostra Ouvindo… pode falar','Ouvindo' in pg.locator('#sheet [data-act=falar]').inner_text())
+pg.evaluate("window.__L.partialResults&&window.__L.partialResults({matches:['posto shell']})");pg.wait_for_timeout(200)
+chk('texto aparece enquanto fala','posto shell' in pg.inner_text('#sheet'))
+pg.evaluate("window.__L.partialResults&&window.__L.partialResults({matches:['posto shell hodômetro 229800 abastecer']})");pg.evaluate("window.__L.listeningState&&window.__L.listeningState({status:'stopped'})");pg.wait_for_timeout(800)
+chk('aceita sozinho na pausa',pg.input_value('#pFala')=='posto shell hodômetro 229800 abastecer' and pg.input_value('#rHod')=='229800' and 'Falar' in pg.locator('#sheet [data-act=falar]').inner_text(),pg.input_value('#pFala'))
+pg.click('#sheet [data-act=falar]');pg.wait_for_timeout(13000)
+chk('sem resposta: volta sozinho em ~12 s','Ouvindo' not in pg.locator('#sheet [data-act=falar]').inner_text())
+pg.click('#sheet [data-act=falar]');pg.wait_for_timeout(400);chk('toca de novo e volta a ouvir (não trava)','Ouvindo' in pg.locator('#sheet [data-act=falar]').inner_text())
 chk('sem erros',not errs,errs)
 print(f'{ok}/{N}');b.close();pw.stop()
