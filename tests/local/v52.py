@@ -27,10 +27,14 @@ with sync_playwright() as p:
     pg.locator('#sheet .chips[data-name=pOnde] button[data-v=outro]').click()
     ok('Outro lugar: desmarca o que veio da planejada',pg.locator('#sheet .chips[data-name=pAct] button.on').count()==0)
     pg.locator(OKB).click();pg.wait_for_timeout(400);ok('Outro lugar sem nome não salva',pg.locator('#ov.show').count()==1 and not [r for r in trip(pg,t['id'])['regs'] if r['tipo']=='extra'])
-    pg.fill('#rLocal','Posto Graal');pg.fill('#rHod','1050')
+    pg.fill('#rLocal','Posto Graal')
+    ok('24/12: sem Abastecer, o hodômetro fica escondido e há a estimativa',pg.locator('#pHodW.hid').count()==1 and 'só é preciso ao abastecer' in pg.inner_text('#pKmEst'))
     for k in ['abastecimento','refeicao','descanso']:
         b_=pg.locator(f'#sheet .chips[data-name=pAct] button[data-v={k}]')
         if 'on' not in (b_.get_attribute('class') or ''):b_.click()
+    ok('24/12: com Abastecer, o hodômetro aparece',pg.locator('#pHodW.hid').count()==0)
+    pg.locator(OKB).click();pg.wait_for_timeout(400);ok('24/12: abastecer sem hodômetro não salva',pg.locator('#ov.show').count()==1)
+    pg.fill('#rHod','1050')
     ok('chegada: sem campos de valor; aviso "valores no SAÍ"',pg.locator('#sheet .psec:visible').count()==0 and pg.locator('#pValHint:visible').count()==1)
     ok('botão Cheguei','Cheguei' in pg.locator(OKB).inner_text())
     pg.locator(OKB).click();pg.wait_for_timeout(800)
@@ -56,6 +60,7 @@ with sync_playwright() as p:
     st2=copy.deepcopy(st);t2=[x for x in st2['trips'] if x['id']==t['id']][0];rf=ps[1];[x for x in t2['dias'][0]['paradas'] if x['id']==rf['id']][0]['tipo']='refeicao'
     pg,err2=page(b,st2,'2026-12-10T21:25:00-03:00');pg.locator('[data-act=parada]').click();pg.wait_for_timeout(600)
     ok('planejada vem em Onde e com Refeição marcada',pg.locator('#sheet .chips[data-name=pOnde] button.on').get_attribute('data-v')==rf['id'] and 'on' in (pg.locator('#sheet .chips[data-name=pAct] button[data-v=refeicao]').get_attribute('class') or ''))
+    ok('24/12: refeição sem hodômetro à vista',pg.locator('#pHodW.hid').count()==1);pg.click('#sheet [data-act=pHodShow]');pg.wait_for_timeout(200)
     pg.fill('#rHod','1131');pg.locator(OKB).click();pg.wait_for_timeout(800)
     tt=trip(pg,t['id']);ch=[r for r in tt['regs'] if r['tipo']=='chegada' and r['pid']==rf['id']]
     ok('chegada na planejada com hodômetro',ch and ch[0]['hod']==1131,ch)

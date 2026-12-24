@@ -33,7 +33,7 @@ chk('almoço 120 já gravado na chegada',any(x['cat']=='refeicao' and x['valor']
 pg.click('#app [data-act=paradaSai]');pg.wait_for_timeout(600);t=st()
 chk('sem pendência, SAÍ de um toque',pg.locator('#ov.show').count()==0 and [r for r in t['regs'] if r['tipo']=='extra'][-1].get('ate'))
 # O que falta
-pg.evaluate("""()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips.find(x=>x.nome==='Férias 2027');const d=t.dias[0];t.regs.push({id:'e9',tipo:'extra',ts:'2026-12-09T08:20',ate:'2026-12-09T08:30',hod:228700,local:'Mercado Bom',acts:['compras','pedagio'],motivo:'Compras',dia:0});t.regs.push({id:'c9',tipo:'chegada',pid:d.paradas[2].id,ts:'2026-12-09T08:40',hod:0});localStorage.setItem('viajo.v1',JSON.stringify(S))}""")
+pg.evaluate("""()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips.find(x=>x.nome==='Férias 2027');const d=t.dias[0];t.regs.push({id:'e9',tipo:'extra',ts:'2026-12-09T08:20',ate:'2026-12-09T08:30',hod:228700,local:'Mercado Bom',acts:['compras','pedagio'],motivo:'Compras',dia:0});t.regs.push({id:'c9',tipo:'chegada',pid:d.paradas[2].id,ts:'2026-12-09T08:40',hod:0,acts:['abastecimento'],semGasto:['abastecimento']});localStorage.setItem('viajo.v1',JSON.stringify(S))}""")
 pg.reload();pg.wait_for_timeout(1300)
 tx=pg.inner_text('#app');chk('Diário: "Faltam 3 coisas"','Faltam 3 coisas' in tx,tx[:300])
 pg.click('#app [data-act=pendOpen]');pg.wait_for_timeout(600);foto(pg,'f3')

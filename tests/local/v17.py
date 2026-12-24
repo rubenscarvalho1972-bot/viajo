@@ -17,7 +17,7 @@ with sync_playwright() as p:
     if pg.locator('#ov.show').count():pg.click('#sheet [data-act=close]');W()
     t=T(pg);ch=[r for r in t['regs'] if r['tipo']=='chegada' and r.get('semReg')]
     ok('1 chegada registrada ao encerrar',len(ch)==1 and ch[0]['hod']==48900,ch)
-    btn=pg.locator('[data-act=regNext]').first.inner_text()
+    btn=pg.locator('[data-act=saimos],[data-act=regNext]').first.inner_text()
     ok('1 próxima ação começa o dia 3',('dia 3' in btn) and ('Urubici' in btn),btn)
     # 2. dia a mais no meio
     ok('2 sem dia a mais na tela da estrada',pg.locator('[data-act=insDay]').count()==0)
