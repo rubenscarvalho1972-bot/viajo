@@ -43,7 +43,9 @@ with sync_playwright() as p:
     tx=pg.locator('#app').inner_text()
     ok('cartão "Parados desde 19:30" com "valor no SAÍ"','Parados desde 19:30' in tx and 'Posto Graal' in tx and 'valor no SAÍ' in tx,tx[:400])
     # 2. acrescentar nesta parada
-    pg.locator('[data-act=paradaAdd]').click();pg.wait_for_timeout(500);pg.locator('#sheet .chips[data-name=pAct] button[data-v=compras]').click();pg.locator('#pV_compras').press_sequentially('15,50');pg.locator(OKB).click();pg.wait_for_timeout(700)
+    pg.locator('[data-act=paradaAdd]').click();pg.wait_for_timeout(500);ok('29/12: "Lançar gasto, ainda aqui" abre os gastos que faltam',pg.inner_text('#shT').startswith('Gastos'))
+    if pg.locator('#sheet [data-act=pActShow]').count():pg.click('#sheet [data-act=pActShow]');pg.wait_for_timeout(200)
+    pg.locator('#sheet .chips[data-name=pAct] button[data-v=compras]').click();pg.locator('#pV_compras').press_sequentially('15,50');pg.locator(OKB).click();pg.wait_for_timeout(700)
     g=[r for r in trip(pg,t['id'])['regs'] if r['tipo']=='gasto'];ok('acrescentar: compras R$ 15,50 na mesma parada',any(x['valor']==15.5 and x.get('em')=='r:'+ex[0]['id'] and x.get('nota')=='Compras' for x in g),g)
     # 3. SAÍ pergunta Abastecer e Refeição
     pg.locator('[data-act=paradaSai]').click();pg.wait_for_timeout(700)

@@ -1,4 +1,4 @@
-import json,math
+import json,math,os
 from playwright.sync_api import sync_playwright
 R=[];ok=lambda n,c,x='':R.append((n,bool(c),x))
 F=json.load(open('/home/claude/viajo-repo/tests/emulador/fixtures.json'));U='file:///tmp/test.html'
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.evaluate(f"()=>{{const b=[...document.querySelectorAll('[data-act=day]')][{di}];b&&b.click()}}");pg.wait_for_timeout(300)
     pg.locator('[data-act=addStop]').first.click();pg.wait_for_timeout(300)
     ok('botão Ler GPX',pg.locator('#sheet [data-act=gpxPick]').count()==1)
-    pg.set_input_files('#gpxF','/tmp/trilha.gpx');pg.wait_for_timeout(500)
+    pg.set_input_files('#gpxF',os.path.join(os.path.dirname(os.path.abspath(__file__)),'fixtures','trilha.gpx'));pg.wait_for_timeout(500)
     ok('GPX preenche km',abs(float(pg.input_value('#sKm').replace('.','').replace(',','.'))-KM)<0.15,(pg.input_value('#sKm'),KM))
     ok('GPX usa o tempo gravado (2:20)',pg.input_value('#sMin')=='2:20',pg.input_value('#sMin'))
     ok('GPX marca off-road',pg.locator('#sheet .chips[data-name=sTer] button.on').get_attribute('data-v')=='offroad')

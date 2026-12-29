@@ -1,0 +1,27 @@
+/* ---------- ajustes de layout (07/12): letra grande do Android, toques pequenos ---------- */
+.hd h1{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.hd .sub{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.days button{height:auto;min-height:52px;padding:6px 10px}
+th{padding:4px 0 4px 8px}
+.tw table{font-size:13px}
+.tw td{padding:8px 0 8px 6px}.tw td,.tw th{white-space:normal}/* 09/12: letra grande — a tabela quebra a linha em vez de passar da tela (R$ e o número ficam juntos) */
+.tw td.mu{white-space:normal;line-height:1.2}
+.wa.clip::after{left:0;right:0;bottom:0;padding:22px 12px 6px;text-align:right;background:linear-gradient(rgba(31,42,34,0),#1F2A22 55%);border-radius:0 0 14px 4px}
+.row.xs[data-act],button.sm[data-act=pendAll],a[data-act=casa],a[data-act=legOne],.alert a[href="#diario"]{min-height:44px;display:inline-flex;align-items:center}
+.row.xs[data-act]{display:flex}
+.row.xs[data-act]{min-height:44px!important}
+button.sm[data-act=pendAll]{min-height:44px!important;height:auto!important}
+/* grade de opções: largura mínima em em, para a letra grande do Android cair para 2 colunas em vez de estourar o botão */
+.chips:not(:has(> button:only-child)){font-size:14px;grid-template-columns:repeat(auto-fill,minmax(7.4em,1fr))!important}
+.chips:not(:has(> button:only-child)) button{white-space:normal;line-height:1.15;padding:4px 5px}
+a[data-act=legOne]{min-width:44px;justify-content:center}
+summary .xs.mu[style*=ellipsis]{white-space:normal!important}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="tabs" id="tabs"></div>
+<div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{

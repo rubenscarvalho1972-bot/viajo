@@ -1,6 +1,6 @@
 # 16/12 (Rubens, 1A e 2A): GPS em linha discreta, posição nova e nome completado depois; dia livre com PARADA e hodômetro no encerramento
 import os,sys,json
-os.environ.setdefault('UXOUT','/tmp/v64');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,'/tmp/ux');from ux import abrir,foto
+os.environ.setdefault('UXOUT','/tmp/v64');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 R=[];ok=lambda n,c,x='':(R.append((n,bool(c))),print(('ok   ' if c else 'FALHOU ')+n,('' if c else str(x)[:400])))
 SETUP="""()=>{const S=__V.S();S.trips=[];S.casa='Rua A, 1, Chapecó - SC';S.casaGeo={lat:-27.10,lon:-52.61,label:'Chapecó (SC)'};S.gpsAuto=true;S.car={modelo:'T',comb:'Gasolina',tanque:50,kml:{estrada:12,terra:9,offroad:6,trilha:5}};
  const t=__V.newTrip({nome:'L',inicio:'2026-12-08',fim:'2026-12-10',pessoas:['A','B']});t.origem='casa';t.preco=6.5;

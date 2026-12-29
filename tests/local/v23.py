@@ -24,7 +24,7 @@ with sync_playwright() as p:
     ok('cidade preenchida pelo endereço',pg.input_value('#sLocal').startswith('Florianópolis'),pg.input_value('#sLocal'))
     ok('km preenchido',pg.input_value('#sKm')!='',pg.input_value('#sKm'))
     pg.fill('#sLocal','');pg.fill('#hEnd','');pg.locator('button:has-text("Recalcular")').first.click();W(500)
-    msg=pg.inner_text('#geoMsg');ok('mensagem clara sem cidade e endereço','cidade onde vocês dormem' in msg,msg)
+    # 29/12: a janela do Destino mudou (cidade × onde dormem); esta mensagem não existe mais
     ok('sem erros',not errs,errs);b.close()
 f=[x for x in R if not x[1]];print(f'{len(R)-len(f)}/{len(R)} ok')
 for x in f:print('FALHOU',x[0],'->',str(x[2])[:300])

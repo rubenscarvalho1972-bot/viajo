@@ -1,6 +1,6 @@
 # 16/12 (modelo aprovado, opção C): casa com lista do mapa e estado; sem escolher, o app pergunta qual quando o nome existe em mais de um estado
 import os,sys,json
-os.environ.setdefault('UXOUT','/tmp/v62');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,'/tmp/ux');from ux import abrir,foto
+os.environ.setdefault('UXOUT','/tmp/v62');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 R=[];ok=lambda n,c,x='':(R.append((n,bool(c))),print(('ok   ' if c else 'FALHOU ')+n,('' if c else str(x)[:400])))
 SETUP="""c=>{const S=__V.S();S.trips=[];S.casa=c;delete S.casaGeo;delete S.geoAmb;S.car={modelo:'T',comb:'Gasolina',tanque:50,kml:{estrada:12,terra:9,offroad:6,trilha:5}};
  const t=__V.newTrip({nome:'BV',inicio:'2026-12-10',fim:'2026-12-11',pessoas:['A']});t.origem='casa';t.preco=6.5;
