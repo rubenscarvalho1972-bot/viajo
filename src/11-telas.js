@@ -174,7 +174,7 @@ function vRoteiro(){
   if(!L)setTimeout(()=>fixCoordNames(t),60);
   return h+'</div>';
 }
-function nextAction(c){const F=c.t.fech||{};const evs=c.regs.filter(r=>(r.tipo==='chegada'||r.tipo==='saida')&&r.pid);const le=evs[evs.length-1];if(le&&le.tipo==='chegada'){const it=c.items.find(i=>i.p.id===le.pid);if(it&&!F[it.d.id]){const ps=it.d.paradas;if(ps[ps.length-1]!==it.p&&!c.sa[it.p.id])return {k:'saida',pid:it.p.id,l:'Saí de '+it.p.local,it}}}const nx=nextStop(c,true);if(!nx)return null;if(nx.pi===0)return {k:'saida',pid:nx.p.id,l:'Saí de '+(nx.p.local||'origem')+' · começar o dia '+(nx.di+1)+(String(nowL()).slice(0,10)<nx.d.data?' ('+ddmm(nx.d.data)+')':''),it:nx};return {k:'chegada',pid:nx.p.id,l:'Cheguei em '+nx.p.local,it:nx}}
+function nextAction(c){const F=c.t.fech||{};const evs=c.regs.filter(r=>(r.tipo==='chegada'||r.tipo==='saida')&&r.pid);const le=evs[evs.length-1];if(le&&le.tipo==='chegada'){const it=c.items.find(i=>i.p.id===le.pid);if(it&&!F[it.d.id]){const ps=it.d.paradas;if(ps[ps.length-1]!==it.p&&!c.sa[it.p.id])return {k:'saida',pid:it.p.id,l:'PARTIU! · de '+it.p.local,it}}}const nx=nextStop(c,true);if(!nx)return null;if(nx.pi===0)return {k:'saida',pid:nx.p.id,l:'PARTIU! · dia '+(nx.di+1)+', de '+(nx.p.local||'origem')+(String(nowL()).slice(0,10)<nx.d.data?' ('+ddmm(nx.d.data)+')':''),it:nx};return {k:'chegada',pid:nx.p.id,l:'Cheguei em '+nx.p.local,it:nx}}
 /* decisão 09/12: parada planejada que ficou para trás (já há registro numa parada depois dela) não volta a ser a "próxima" */
 function nextStop(c,skipLivre){const F=c.t.fech||{};let mx=-1;c.items.forEach((it,k)=>{if(c.ch[it.p.id]||c.sa[it.p.id])mx=k});
   /* 14/12 (simulação): parada do meio do dia que o hodômetro já passou (mais de 30 km além dela) não é mais a "próxima" */

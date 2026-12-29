@@ -41,7 +41,7 @@ with sync_playwright() as p:
     tt=trip(pg,t['id']);ex=[r for r in tt['regs'] if r['tipo']=='extra'];g=[r for r in tt['regs'] if r['tipo']=='gasto']
     ok('parada extra salva com as 3 coisas e o hodômetro, sem gasto',ex and ex[0]['local']=='Posto Graal' and set(ex[0]['acts'])=={'abastecimento','refeicao','descanso'} and ex[0]['hod']==1050 and not g,ex)
     tx=pg.locator('#app').inner_text()
-    ok('cartão "Parados desde 19:30" com "valor no SAÍ"','Parados desde 19:30' in tx and 'Posto Graal' in tx and 'valor no SAÍ' in tx,tx[:400])
+    ok('cartão "Parados desde 19:30" com "valor na saída"','Parados desde 19:30' in tx and 'Posto Graal' in tx and 'valor na saída' in tx,tx[:400])
     # 2. acrescentar nesta parada
     pg.locator('[data-act=paradaAdd]').click();pg.wait_for_timeout(500);ok('29/12: "Lançar gasto, ainda aqui" abre os gastos que faltam',pg.inner_text('#shT').startswith('Gastos'))
     if pg.locator('#sheet [data-act=pActShow]').count():pg.click('#sheet [data-act=pActShow]');pg.wait_for_timeout(200)
