@@ -1,5 +1,5 @@
 # 24/12 (Rubens, modelo 4): início do dia num toque
-import os,sys,json;os.environ.setdefault('UXOUT','/tmp/v75');os.makedirs(os.environ['UXOUT'],exist_ok=True);os.environ['UXTRIP']='Pantanal';sys.path.insert(0,'/tmp/ux');from ux import abrir,foto
+import os,sys,json;os.environ.setdefault('UXOUT','/tmp/v75');os.makedirs(os.environ['UXOUT'],exist_ok=True);os.environ['UXTRIP']='Pantanal';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 pw,b,pg=abrir('viagens');errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
 ok=0;N=0
 def chk(n,c,x=''):

@@ -1,6 +1,6 @@
 # 17/12 (pendências pequenas): HOJE pela data; "não divide" no Acerto; km do Encerrar acompanha o hodômetro digitado; "atualizar" troca o nome posto pelo GPS
 import os,sys,json,re
-os.environ.setdefault('UXOUT','/tmp/v68');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,'/tmp/ux');from ux import abrir
+os.environ.setdefault('UXOUT','/tmp/v68');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir
 R=[];ok=lambda n,c,x='':(R.append((n,bool(c))),print(('ok   ' if c else 'FALHOU ')+n,('' if c else str(x)[:400])))
 src=open('/home/claude/viajo-repo/tests/local/v65.py').read();SETUP=re.search(r'SETUP="""(.*?)"""',src,re.S).group(1)
 pw,b,pg=abrir('vazio');err=[];pg.on('pageerror',lambda e:err.append(str(e)[:200]))

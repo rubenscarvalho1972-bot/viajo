@@ -1,6 +1,6 @@
 # 17/12 (Rubens, A): dia livre com passeio planejado continua livre — PARADA e Gasto, sem "começar o dia", passeio no "Onde"
 import os,sys,json,re
-os.environ.setdefault('UXOUT','/tmp/v69');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,'/tmp/ux');from ux import abrir,foto
+os.environ.setdefault('UXOUT','/tmp/v69');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 R=[];ok=lambda n,c,x='':(R.append((n,bool(c))),print(('ok   ' if c else 'FALHOU ')+n,('' if c else str(x)[:400])))
 src=open('/home/claude/viajo-repo/tests/local/v64.py').read();SETUP=re.search(r'SETUP="""(.*?)"""',src,re.S).group(1)
 pw,b,pg=abrir('vazio');err=[];pg.on('pageerror',lambda e:err.append(str(e)[:200]))

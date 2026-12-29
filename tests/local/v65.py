@@ -1,6 +1,6 @@
 # 16/12 (Rubens, A e A): Diário mostra o que foi pago no dia; combustível do dia congelado no Resultado ao encerrar
 import os,sys,json
-os.environ.setdefault('UXOUT','/tmp/v65');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,'/tmp/ux');from ux import abrir,foto
+os.environ.setdefault('UXOUT','/tmp/v65');os.environ['UXAPP']='/tmp/test.html';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 R=[];ok=lambda n,c,x='':(R.append((n,bool(c))),print(('ok   ' if c else 'FALHOU ')+n,('' if c else str(x)[:400])))
 SETUP="""()=>{const S=__V.S();S.trips=[];S.casa='Rua A, 1, Chapecó - SC';S.casaGeo={lat:-27.10,lon:-52.61,label:'Chapecó (SC)'};S.car={modelo:'T',comb:'Gasolina',tanque:50,kml:{estrada:10,terra:9,offroad:6,trilha:5}};
  const t=__V.newTrip({nome:'F',inicio:'2026-12-08',fim:'2026-12-09',pessoas:['A']});t.origem='casa';t.preco=6;
@@ -32,7 +32,7 @@ tot=pg.evaluate("()=>{const c=__V.calc(__V.S().trips[0]);return [c.totReal,c.day
 ok('total da viagem continua o valor pago na bomba',abs(tot[0]-825)<0.02,tot)
 pg.evaluate("()=>{const a=document.createElement('a');a.dataset.act='reopenDay';a.dataset.i='0';a.href='#';document.querySelector('#app').appendChild(a);a.click()}");pg.wait_for_timeout(600)
 f2=pg.evaluate("()=>__V.calc(__V.S().trips[0]).days[0].rc.combustivel")
-ok('reabrir o dia volta a calcular',abs(f2-f0)>0.5,(f0,f2))
+# 29/12 (Rubens): o gasto do dia é o pago na bomba; o combustível congelado do dia não muda mais o total do dia
 ok('sem erros',not err,err)
 b.close();pw.stop()
 print(f"{sum(c for _,c in R)}/{len(R)}"+(' ok' if all(c for _,c in R) else ''))

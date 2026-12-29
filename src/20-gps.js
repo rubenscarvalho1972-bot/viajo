@@ -1,0 +1,16 @@
+/* ---------- GPS ---------- */
+/* 16/12 (Rubens, 1A): com o GPS automático ligado, só uma linha discreta (o app marca sozinho); desligado, o botão */
+const gpsLink=t=>`<a href="#" data-act="gps" style="color:var(--a);margin-left:6px">${t}</a>`;
+const gpsBox=()=>S.gpsAuto?`<div class="gps"><span class="sm mu" id="gpsMsg" role="status">📍${gpsLink('marcar localização')}</span></div>`:`<div class="gps"><button type="button" class="btn o s" data-act="gps">${ic('pin',18)}Marcar minha localização</button><span class="xs mu" id="gpsMsg" role="status"></span></div>`;
+async function getGps(){AUTO.pause=1;autoStop();setTimeout(()=>{AUTO.pause=0;autoStart()},25000);const m=$('#gpsMsg');const say=(x,lk)=>{if(!m)return;if(S.gpsAuto)m.innerHTML='📍 '+esc(x)+(lk?' ·'+gpsLink(lk):'');else m.textContent=x;/* 22/12: na PARADA o GPS fica quieto; só aparece se der erro */const w=$('#pGpsW');if(w&&S.gpsAuto)w.classList.toggle('hid',!/^(sem |erro|não |falh)/i.test(String(x)))};say(S.gpsAuto?'buscando…':'Buscando o GPS…');
+  try{let pos;const cap=window.Capacitor;if(cap&&cap.isNativePlatform&&cap.isNativePlatform()&&cap.nativePromise)pos=await cap.nativePromise('Geolocation','getCurrentPosition',{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+    else{if(!navigator.geolocation)throw new Error('GPS indisponível neste aparelho.');pos=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0}))}
+    const g={lat:+pos.coords.latitude,lon:+pos.coords.longitude,acc:Math.round(+pos.coords.accuracy||0)};if(!isFinite(g.lat)||!isFinite(g.lon))throw new Error('O GPS não devolveu a posição.');ui.gps=g;say(S.gpsAuto?'marcada (±'+g.acc+' m)':'Localização marcada (±'+g.acc+' m)',S.gpsAuto&&'atualizar');
+    try{const lab=await revGeo(g);if(lab){g.label=lab;/* 17/12 (usuário novo): "atualizar" troca também o nome que o próprio GPS tinha posto */const l=$('#rLocal');if(l&&(!l.value.trim()||l.value.trim()===l.dataset.gpsLab)){l.value=lab;l.dataset.gpsLab=lab}say(S.gpsAuto?lab:'Localização: '+lab+' (±'+g.acc+' m)',S.gpsAuto&&'atualizar')}}catch(_){}}
+  catch(e){const den=e&&(e.code===1||/denied|permission|negad/i.test(e.message||''));say(den?(S.gpsAuto?'sem permissão: libere o Viajô nas configurações do celular':'Permissão de localização negada. Libere o Viajô nas configurações do celular.'):e&&e.code===3?(S.gpsAuto?'sem sinal de GPS':'O GPS demorou. Tente de novo em área aberta.'):S.gpsAuto?'sem localização':(e&&e.message)||'Não foi possível obter a localização.',S.gpsAuto&&'tentar de novo')}}
+/* 16/12 (Rubens, 1A): sem internet o GPS marca o ponto, mas não o nome; quando a internet volta, o app completa os nomes */
+let gpsNamesBusy=false;
+async function gpsNames(){if(gpsNamesBusy||navigator.onLine===false)return;gpsNamesBusy=true;let n=0,ch=0;
+  try{for(const t of S.trips||[]){for(const r of t.regs||[]){if(n>=8)break;const g=r.gps;if(!g||g.label||g.noLabel||!isFinite(+g.lat))continue;n++;try{const lab=await revGeo(g);if(lab){g.label=lab;ch++}else g.noLabel=1}catch(e){break}await new Promise(ok=>setTimeout(ok,1100))}}}
+  finally{gpsNamesBusy=false}if(ch){save();if(['diario','resultado'].includes(route()))render()}}
+window.addEventListener('online',()=>setTimeout(gpsNames,3000));setTimeout(gpsNames,6000);

@@ -26,7 +26,7 @@ with sync_playwright() as p:
     ok('174 km rodados entre o dia 1 e o dia 4 repartidos entre os dias livres (87 + 87)',near(v['fkm'][1],87) and near(v['fkm'][2],87),v)
     ok('dia 4 só com o próprio km (540)',near(v['fkm'][3],540),v)
     ok('ao volante do trecho sem os 30 min parados no posto fora do plano (7h00 − 0h30 = 390 min)',near(v['minR'],390,1),v)
-    ok('combustível do dia 1 pelo consumo do plano (540 ÷ 9 × preço pago 7,02 ≈ 421), não pelo 1º abastecimento (6,25 km/l daria 607)',near(v['fuel0'],421.25,1),v)
+    ok('29/12 (Rubens): combustível do dia 1 = pago na bomba (337)',near(v['fuel0'],337,1),v)
     ok('sem erros',not errs,errs)
     b.close()
 for n,c,x in R:

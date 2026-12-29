@@ -1,5 +1,5 @@
 # 24/12 (Rubens, modelos 5 e 6): com o app aberto, o GPS percebe a parada, a saída e a chegada ao hotel (pergunta, não grava sozinho)
-import os,sys,json;os.environ.setdefault('UXOUT','/tmp/v76');os.makedirs(os.environ['UXOUT'],exist_ok=True);os.environ['UXTRIP']='Pantanal';sys.path.insert(0,'/tmp/ux');from ux import abrir,foto
+import os,sys,json;os.environ.setdefault('UXOUT','/tmp/v76');os.makedirs(os.environ['UXOUT'],exist_ok=True);os.environ['UXTRIP']='Pantanal';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 pw,b,pg=abrir('viagens');errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
 ok=0;N=0
 def chk(n,c,x=''):
@@ -38,7 +38,7 @@ chk('parou de novo: pergunta',pg.locator('#autoCard').count()==1)
 pg.click('#app [data-act=autoNao]');pg.wait_for_timeout(300);feed(-21.6,-54.5,33)
 chk('"Não" some e não volta no mesmo ponto',pg.locator('#autoCard').count()==0)
 # hotel: perto do pernoite do dia
-g=pg.evaluate("""()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips.find(x=>x.id===S.cur);const P=t.dias[0].paradas,e=P[P.length-1];e.hgeo=1;localStorage.setItem('viajo.v1',JSON.stringify(S));return e.geo||e.cgeo}""")
+g=pg.evaluate("""()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips.find(x=>x.id===S.cur);const P=t.dias[0].paradas,e=P[P.length-1];e.hgeo=1;if(!(e.geo||e.cgeo))e.geo={lat:-22.2211,lon:-54.8056};localStorage.setItem('viajo.v1',JSON.stringify(S));return e.geo||e.cgeo}""")
 pg.reload();pg.wait_for_timeout(1300)
 feed(g['lat']+0.001,g['lon'],40)
 chk('hotel: um sinal só não pergunta',pg.locator('#autoCard').count()==0)

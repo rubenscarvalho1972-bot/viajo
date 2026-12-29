@@ -1,5 +1,5 @@
 # 23/12 (Rubens, modelo aprovado): Falar — frase que preenche a parada; "O que falta" uma pergunta por vez
-import os,sys,json;os.environ.setdefault('UXOUT','/tmp/v73');os.makedirs(os.environ['UXOUT'],exist_ok=True);os.environ['UXTRIP']='Férias';sys.path.insert(0,'/tmp/ux');from ux import abrir,foto
+import os,sys,json;os.environ.setdefault('UXOUT','/tmp/v73');os.makedirs(os.environ['UXOUT'],exist_ok=True);os.environ['UXTRIP']='Férias';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 pw,b,pg=abrir('viagens');errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
 ok=0;N=0
 def chk(n,c,x=''):
