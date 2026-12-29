@@ -12,7 +12,7 @@ t.regs=[{id:'s1',tipo:'saida',pid:s.id,ts:d.data+'T07:30',hod:228400},{id:'x1',t
     pg.goto(pg.url.split('#')[0]+'#diario');pg.reload();pg.wait_for_timeout(1300)
 # 1: refeição sem valor -> cartão avisa, SAÍ pergunta
 setup(['refeicao'])
-chk('cartão: valor no SAÍ','valor no SAÍ' in pg.inner_text('#app'))
+chk('cartão: valor na saída','valor na saída' in pg.inner_text('#app'))
 pg.click('#app [data-act=paradaSai]');pg.wait_for_timeout(600)
 chk('SAÍ abre Saindo','Saindo' in pg.inner_text('#shT'),pg.inner_text('#shT') if pg.locator('#shT').count() else '')
 chk('refeição marcada',pg.locator('#sheet .chips[data-name=pAct] button[data-v=refeicao].on').count()==1)

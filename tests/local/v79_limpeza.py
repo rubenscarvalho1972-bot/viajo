@@ -45,6 +45,11 @@ pg.keyboard.press('Escape');pg.wait_for_timeout(300)
 setup([],'concluida')
 tx=pg.inner_text('#app')
 chk('concluída: um quadro com "Ver Resultado" e "Reabrir viagem"','Viagem concluída' in tx and 'Ver Resultado' in tx and 'Reabrir viagem' in tx and 'Não há mais paradas' not in tx,tx[:300])
+# 29/12 (Rubens, A): botões da estrada PARÔ e PARTIU!
+setup([])
+chk('andando: botão PARÔ','PARÔ' in pg.inner_text('#app') and 'PARADA' not in pg.inner_text('#app'))
+setup([{'id':'x9','tipo':'extra','ts':'DT08:50','local':'Mirante','acts':['passeio'],'dia':0}])
+chk('parado: botão PARTIU!',pg.locator('#app [data-act=paradaSai]').inner_text().strip().endswith('PARTIU!'))
 # registro de erros
 pg.evaluate("setTimeout(()=>{throw new Error('teste de erro 29/12')},0)");pg.wait_for_timeout(500)
 S=json.loads(pg.evaluate("localStorage.getItem('viajo.v1')"))

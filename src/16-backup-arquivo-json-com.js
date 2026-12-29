@@ -1,5 +1,5 @@
 /* ---------- backup: arquivo .json com cabeçalho; sem caches que o app recalcula ---------- */
-function bkData(){const d=clone(S);delete d.rcache;(d.trips||[]).forEach(t=>{(t.dias||[]).forEach(x=>{delete x.rota});(t.extras||[]).forEach(x=>{delete x.rota})});return d}
+function bkData(){const d=clone(S);delete d.rcache;delete d.gcache;(d.trips||[]).forEach(t=>{(t.dias||[]).forEach(x=>{delete x.rota});(t.extras||[]).forEach(x=>{delete x.rota})});return d}
 const bkText=()=>JSON.stringify({app:'Viajô',formato:1,versao:APPV,data:nowL(),viagens:(S.trips||[]).length,dados:bkData()});
 const bkName=()=>'viajo-backup-'+nowL().slice(0,16).replace('T','-').replace(':','h')+'.json';
 /* 14/12 (Rubens, opção A): backup automático em arquivo no celular (Documentos/Viajo, guarda os 10 últimos), sem pedir toque.
