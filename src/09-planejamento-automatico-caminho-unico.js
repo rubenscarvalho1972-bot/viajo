@@ -76,9 +76,11 @@ const _sig={},_heal={},_org={};
 let replanBusy=false;
 const daySig=d=>d.paradas.map(p=>[p.id,p.geo?(+p.geo.lat).toFixed(3)+','+(+p.geo.lon).toFixed(3):'-',+p.trecho?.km||0,p.trecho?.terreno||''].join('|')).join(';');
 const distToRoute=(r,g)=>{let m=Infinity;(r.pts||[]).forEach(q=>{const x=hav(q,[+g.lat,+g.lon]);if(x<m)m=x});return m};
-async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+/* 01/01: em viagem, o planejamento automático roda só nos dias que ainda não começaram e que o usuário já mudou */
+const replDay=(t,di)=>{try{const d=t.dias[di],L=t.lock;if(!L||t.status!=='andamento'||!L.dias0||!dayFree(t,di))return false;const d0=L.dias0.find(x=>x.id===d.id);return !d0||planSig(d)!==planSig(d0)}catch(e){return false}};
+async function replan(t){if(replanBusy||!t)return;const livre=!!(t.lock&&t.status==='andamento'&&t.lock.dias0);if(!livre&&(t.lock||t.status!=='plano'))return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   
-  const todo=t.dias.map((d,di)=>({d,di})).filter(({d})=>_sig[d.id]!==daySig(d)||d.paradas.some((p,i)=>i>0&&p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)));
+  const todo=t.dias.map((d,di)=>({d,di})).filter(({d,di})=>(!livre||replDay(t,di))).filter(({d})=>_sig[d.id]!==daySig(d)||d.paradas.some((p,i)=>i>0&&p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)));
   if(!todo.length){await autoAdj(t,new Set());return}replanBusy=true;calcOn(1);let ch=false;
   /* trecho de estrada com km impossível para a distância entre os pontos (dado velho, lugar trocado): refaz pelo mapa, uma vez por situação */
   todo.forEach(({d})=>d.paradas.forEach((p,i)=>{if(!i)return;const pr=d.paradas[i-1],tr=p.trecho;if(!tr||isOff(tr)||tr.conf||tr.bad||!pr.geo||!p.geo)return;const lr=hav([+pr.geo.lat,+pr.geo.lon],[+p.geo.lat,+p.geo.lon]),km=+tr.km||0;if(!((lr>5&&km<lr*0.85)||km>lr*5+100))return;
@@ -100,10 +102,10 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
   await autoAdj(t,moved)}
 /* d.adjK: estado do dia na última tentativa de ajuste (fica salvo: não repete a cada vez que abre o app) */
 const adjKey=(t,d)=>daySig(d)+'|'+JSON.stringify(crit(t))+'|'+d.paradas.map(p=>p.hora||'').join();
-async function autoAdj(t,moved){if(!t||t.lock||t.status!=='plano'||ui.redoBusy!=null||replanBusy)return;if(document.getElementById('ov')?.classList.contains('show'))return;/* janela aberta: espera fechar (o render seguinte tenta de novo) */if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
-  for(let di=0;di<t.dias.length;di++){const d=t.dias[di];if(ui.redoBusy!=null||document.getElementById('ov')?.classList.contains('show'))return;const why=moved.has(d)&&d.paradas.some((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p))?'orig':needAdj(t,di);if(!why)continue;const k=adjKey(t,d);if(d.adjK===k)continue;d.adjK=k;await redoDay(t,di,'auto');d.adjK=adjKey(t,d);save()}}
+async function autoAdj(t,moved){const livre=!!(t&&t.lock&&t.status==='andamento'&&t.lock.dias0);if(!t||(!livre&&(t.lock||t.status!=='plano'))||ui.redoBusy!=null||replanBusy)return;if(document.getElementById('ov')?.classList.contains('show'))return;/* janela aberta: espera fechar (o render seguinte tenta de novo) */if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+  for(let di=0;di<t.dias.length;di++){const d=t.dias[di];if(livre&&!replDay(t,di))continue;if(ui.redoBusy!=null||document.getElementById('ov')?.classList.contains('show'))return;const why=moved.has(d)&&d.paradas.some((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p))?'orig':needAdj(t,di);if(!why)continue;const k=adjKey(t,d);if(d.adjK===k)continue;d.adjK=k;await redoDay(t,di,'auto');d.adjK=adjKey(t,d);save()}}
 /* o dia precisa de ajuste? só olha as paradas sugeridas que ninguém mexeu */
-function needAdj(t,di){const d=t.dias[di],end=dayEnd(d);if(!end||isDest(d)||t.lock||t.status!=='plano')return '';const ps=d.paradas,est=p=>p!==end&&isEst(p)&&!userTouched(p);if(!ps.some((p,i)=>i>0&&est(p)))return '';
+function needAdj(t,di){const d=t.dias[di],end=dayEnd(d);if(!end||isDest(d)||((t.lock||t.status!=='plano')&&!replDay(t,di)))return '';const ps=d.paradas,est=p=>p!==end&&isEst(p)&&!userTouched(p);if(!ps.some((p,i)=>i>0&&est(p)))return '';
   const sm=simulate(t),cr=crit(t),LA=hm(cr.almIni)??690,LB=Math.max(hm(cr.almFim)??750,LA);
   if(ps.some((p,i)=>i>0&&est(p)&&has(p,'refeicao')&&sm.arr[p.id]!=null&&(sm.arr[p.id]<LA-30||sm.arr[p.id]>LB+30)))return 'almoço';
   if(ps.filter((p,i)=>i>0&&has(p,'refeicao')&&sm.arr[p.id]!=null&&sm.arr[p.id]>=LA-90&&sm.arr[p.id]<=960).length>1&&ps.some((p,i)=>i>0&&est(p)&&has(p,'refeicao')))return 'almoço';
@@ -124,8 +126,8 @@ const autoWhy={};
 let autoBusy=false;
 const waitAuto=()=>new Promise(r=>{const f=()=>autoBusy?setTimeout(f,150):r();f()});
 const autoFail={};
-async function autoLegs(t){if(autoBusy||!t||t.lock||t.status!=='plano')return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
-  const todo=[];t.dias.forEach((d,di)=>d.paradas.forEach((p,i)=>{const tr=p.trecho;if(i>0&&tr&&tr.conf&&!isOff(tr)&&!(autoFail[p.id]>Date.now()-60000))todo.push({d,di,p,prev:d.paradas[i-1]})}));
+async function autoLegs(t){if(autoBusy||!t)return;const livre=t.lock&&t.status==='andamento';if(!livre&&(t.lock||t.status!=='plano'))return;/* 01/01: em viagem, só os dias que ainda não começaram */if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+  const todo=[];t.dias.forEach((d,di)=>{if(livre&&!dayFree(t,di))return;d.paradas.forEach((p,i)=>{const tr=p.trecho;if(i>0&&tr&&tr.conf&&!isOff(tr)&&!(autoFail[p.id]>Date.now()-60000))todo.push({d,di,p,prev:d.paradas[i-1]})})});
   if(!todo.length)return;autoBusy=true;calcOn(1);let n=0,bad=0;
   try{for(const x of todo){if(!x.d.paradas.includes(x.p)||x.d.paradas[x.d.paradas.indexOf(x.p)-1]!==x.prev||!x.p.trecho?.conf)continue;const tr0=x.p.trecho,still=()=>x.d.paradas.includes(x.p)&&x.d.paradas[x.d.paradas.indexOf(x.p)-1]===x.prev&&x.p.trecho===tr0&&tr0.conf;
       try{const b=await ensureGeo(t,x.p),a=await ensureGeo(t,x.prev);const r=await roadRoute(a,b,x.di,t);const lr=hav([+a.lat,+a.lon],[+b.lat,+b.lon]);

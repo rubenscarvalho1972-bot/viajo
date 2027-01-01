@@ -79,7 +79,7 @@ function openSugs(t){openSheet('Paradas sugeridas · Dia '+(ui.day+1),sugHtml(t,
 function sugRefresh(t){if(!document.getElementById('sugSheet'))return;if(simulate(t).sug.some(x=>x.di===ui.day)||(t.sugIgn||[]).length)openSugs(t);else closeSheet()}
 function dayPendLines(t,di){const pd=dayPend(t,di).filter(p=>p.l!=='Definir o destino do dia'),sc=sugCount(t)[di]||0;if(!pd.length&&!sc)return '';
   return `<div style="display:flex;flex-direction:column">${pd.map(p=>`<button class="row" ${p.act} style="all:unset;display:flex;gap:6px;align-items:flex-start;font-size:14px;line-height:1.35;padding:5px 0;cursor:pointer;min-height:32px;box-sizing:border-box;color:var(--or);font-weight:700">${ic('warn',14)}<span style="flex:1">${esc(p.l)}</span></button>`).join('')}${sc?`<button class="row xs" data-act="toSug" style="all:unset;display:flex;gap:6px;align-items:flex-start;font-size:14px;line-height:1.35;padding:5px 0;cursor:pointer;min-height:32px;box-sizing:border-box;color:var(--a)">${ic('pin',14)}<span style="flex:1">${sc} parada${sc>1?'s':''} sugerida${sc>1?'s':''} para revisar</span></button>`:''}</div>`}
-function destCard(t,c,di,pl){const d=t.dias[di],s0=d.paradas[0],end=dayEnd(d),day=c.days[di],L=!!t.lock,last=di===t.dias.length-1;const act=L?'':`data-act="dest" data-i="${di}"`;
+function destCard(t,c,di,pl){const d=t.dias[di],s0=d.paradas[0],end=dayEnd(d),day=c.days[di],L=!!t.lock&&!dayFree(t,di),last=di===t.dias.length-1;const act=L?'':`data-act="dest" data-i="${di}"`;
   if(!end){if(L)return `<div class="card sm mu">${d.extra?`Dia ${di+1} · dia extra, inserido durante a viagem (sem previsto). Os gastos dele ficam no Diário.`:`Dia ${di+1} sem destino definido no plano.`}</div>`;
     const o1=originDay1(t),pl0=short(s0?.local);return `<div class="sec" style="gap:10px"><div class="lbl">Dia ${di+1} · ${s0?.local?'saindo de '+esc(pl0):'defina antes o destino do dia '+di}</div><div class="ttl" style="font-size:20px;color:var(--a)">Sem destino ainda</div><div class="sm mu">O que vocês fazem neste dia? O app calcula a rota e sugere paradas.</div><button class="btn" style="width:100%" data-act="destMode" data-m="seguir" data-i="${di}">Seguir viagem para…</button>${di>0&&s0?.local?`<button class="btn o" style="width:100%" data-act="destMode" data-m="ficar" data-i="${di}">Ficar em ${esc(pl0)} (dia livre)</button>`:''}${last&&t.dias.length>1?`<button class="btn o" style="width:100%" data-act="destMode" data-m="casa" data-i="${di}">Voltar para ${o1.why==='casa'?'casa':esc(short(o1.local)||'o início')}</button>`:''}</div>`}
   const dm=isDest(d),long=!dm&&isLong(day);
@@ -118,12 +118,12 @@ document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='lu
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='ceIn'){e.preventDefault();e.target.blur()}});
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.costs!=null)ui.costsOpen=d.open?+d.dataset.costs:null},true);
 function vPlano(){
-  const t=T();if(!t)return hd('Plano')+noTrip();const c=calc(t),L=!!t.lock;
-  if(ui.day>=t.dias.length)ui.day=0;const d=t.dias[ui.day],di=ui.day;
+  const t=T();if(!t)return hd('Plano')+noTrip();const c=calcNovo(calc(t));if(ui.day>=t.dias.length)ui.day=0;const FREE=dayFree(t,ui.day),L=!!t.lock&&!FREE;/* 01/01 (Rubens, A): dia que ainda não começou pode ser replanejado */
+  const d=t.dias[ui.day],di=ui.day;
   let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,'Plano · '+t.dias.length+' dia'+(t.dias.length>1?'s':'')+' · '+ddmm(t.inicio)+' a '+ddmm(t.fim),'',hbtn('roteiro','list','Roteiro')+hbtn('config','gear','Dados'));
   h+='<div class="wrap">';
-  if(L)h+=lockBanner(t,c);
-  if(!L)h+=planLine(t,c);
+  if(t.lock)h+=FREE?`<div class="alert ok">${ic('edit',22)}<div class="sm"><b>Dia ${ui.day+1} ainda não começou: dá para mudar.</b><br><span class="mu">O Resultado compara com o plano original.</span></div></div>`:lockBanner(t,c);
+  if(!t.lock)h+=planLine(t,c);
   if(t.status==='plano'&&(ms(t.inicio+'T00:00')-Date.now())/864e5<=1)h+=`<button class="btn" data-act="startTrip">${ic('dep')}Iniciar viagem</button>`;
   h+=`<div class="days" role="tablist">${t.dias.map((x,i)=>{const n=dayPend(t,i).length;return `<button role="tab" aria-selected="${i===ui.day}" class="${i===ui.day?'on':''}" data-act="day" data-i="${i}"><span class="dl">Dia ${i+1}${n&&!L?`<i aria-label="${pendTxt(n)}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${i===ui.day?'currentColor':'var(--or)'};margin-left:4px;vertical-align:middle"></i>`:''}</span><span>${wd(x.data)+' '+ddmm(x.data)}</span></button>`}).join('')}</div>`;
   h+=`<button type="button" class="btn o s" style="width:100%" data-act="lugOpen">${ic('pin',18)}Lugares guardados${(t.lugares||[]).length?' · '+t.lugares.length:''}</button>`;
@@ -153,13 +153,13 @@ function vPlano(){
   if(L&&t.status==='andamento'&&di<t.dias.length)h+=`<button class="btn o s" style="width:100%" data-act="insDay">${ic('plus',18)}Dia a mais no meio (chuva, atraso, descanso)</button>`;
   if(ui._costs)h+=`<div style="border-top:1px solid var(--ln);padding-top:4px">${ui._costs}</div>`;
   if(!L&&end&&!isDest(d))setTimeout(()=>autoEst(t,di),50);
-  if(!L)setTimeout(()=>fixCoordNames(t),60);
+  if(!L)setTimeout(()=>fixCoordNames(t),60);if(FREE)setTimeout(()=>autoLegs(t),80);
   return h+'</div></div>';
 }
 /* paradas estimadas sem cidade: tenta estimar sozinho (uma vez por dia na sessão, em silêncio se não houver internet) */
 function autoEst(t,di){ui.estTried=ui.estTried||{};const d=t.dias[di];if(!d||ui.estTried[d.id])return;const L2=d.paradas.filter((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p)&&!/^Perto de /.test(p.local||''));if(!L2.length)return;ui.estTried[d.id]=1;L2.forEach(p=>{p.est=true});estimateStops(t,L2.map(p=>({di,p})),true)}
 function vRoteiro(){
-  const t=T();if(!t)return hd('Roteiro','','plano')+noTrip();const c=calc(t),L=!!t.lock,SC=sugCount(t);
+  const t=T();if(!t)return hd('Roteiro','','plano')+noTrip();const c=calcNovo(calc(t)),L=!!t.lock,SC=sugCount(t);
   let h=hd('Roteiro',esc(t.nome)+' · um dia por linha','plano');h+='<div class="wrap">';
   if(L)h+=lockBanner(t,c);else h+=missCard(t)+``;
   let km=0,mn=0,tp=0;
