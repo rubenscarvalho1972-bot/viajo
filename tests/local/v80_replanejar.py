@@ -26,12 +26,22 @@ chk('formulário de parada nova abre',pg.locator('#ov.show').count()==1)
 # tipo refeição + lugar digitado
 if pg.locator('#sheet .chips[data-name=sTipo] button[data-v=refeicao]').count():pg.locator('#sheet .chips[data-name=sTipo] button[data-v=refeicao]').click()
 inp=[i for i in ['#sLocal','#sNome','#sOnde'] if pg.locator(i).count()]
-if inp:pg.fill(inp[0],'Campo Grande')
+pg.fill('#sLocal','Campo Grande');pg.wait_for_timeout(2500)
+gp=pg.locator('#sheet [data-act=geoPick]')
+chk('busca do lugar mostra opções',gp.count()>0)
+if gp.count():gp.first.click();pg.wait_for_timeout(1500)
 if pg.locator('#sHora').count():pg.fill('#sHora','12:00')
 pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(2500)
 t=st();n1=len(t['dias'][1]['paradas'])
 chk('parada acrescentada no dia 2',n1==n0+1,(n0,n1,pg.inner_text('#sheet')[:200] if pg.locator('#ov.show').count() else ''))
 chk('plano original guardado (lock.dias0)',bool(t['lock'].get('dias0')) and len(t['lock']['dias0'][1]['paradas'])==n0)
+import re as _r
+def pv():
+    m=_r.search(r'Previsto\s*R\$\s*([\d.]+)',pg.inner_text('#app'));return m.group(1) if m else None
+pg.goto(pg.url.split('#')[0]+'#plano');pg.wait_for_timeout(900);pg.locator('#app [data-act=day][data-i="1"]').click();pg.wait_for_timeout(600);foto(pg,'dia2_depois')
+pg.wait_for_timeout(5000);t=st();np_=[p for p in t['dias'][1]['paradas'] if 'Campo Grande'==(p.get('local') or '')]
+chk('trecho da parada nova calculado pelo mapa',np_ and (np_[0].get('trecho') or {}).get('km',0)>0 and np_[0].get('geo'),json.dumps(np_,ensure_ascii=False)[:300])
+chk('Plano do dia 2 mostra o previsto novo (mudou com a parada)',pv() and pv()!='978',pv())
 pg.goto(pg.url.split('#')[0]+'#resultado');pg.wait_for_timeout(900);res1=pg.inner_text('#app')
 import re
 def prev(x):

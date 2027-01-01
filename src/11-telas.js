@@ -118,7 +118,7 @@ document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='lu
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='ceIn'){e.preventDefault();e.target.blur()}});
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.costs!=null)ui.costsOpen=d.open?+d.dataset.costs:null},true);
 function vPlano(){
-  const t=T();if(!t)return hd('Plano')+noTrip();const c=calc(t);if(ui.day>=t.dias.length)ui.day=0;const FREE=dayFree(t,ui.day),L=!!t.lock&&!FREE;/* 01/01 (Rubens, A): dia que ainda não começou pode ser replanejado */
+  const t=T();if(!t)return hd('Plano')+noTrip();const c=calcNovo(calc(t));if(ui.day>=t.dias.length)ui.day=0;const FREE=dayFree(t,ui.day),L=!!t.lock&&!FREE;/* 01/01 (Rubens, A): dia que ainda não começou pode ser replanejado */
   const d=t.dias[ui.day],di=ui.day;
   let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,'Plano · '+t.dias.length+' dia'+(t.dias.length>1?'s':'')+' · '+ddmm(t.inicio)+' a '+ddmm(t.fim),'',hbtn('roteiro','list','Roteiro')+hbtn('config','gear','Dados'));
   h+='<div class="wrap">';
@@ -159,7 +159,7 @@ function vPlano(){
 /* paradas estimadas sem cidade: tenta estimar sozinho (uma vez por dia na sessão, em silêncio se não houver internet) */
 function autoEst(t,di){ui.estTried=ui.estTried||{};const d=t.dias[di];if(!d||ui.estTried[d.id])return;const L2=d.paradas.filter((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p)&&!/^Perto de /.test(p.local||''));if(!L2.length)return;ui.estTried[d.id]=1;L2.forEach(p=>{p.est=true});estimateStops(t,L2.map(p=>({di,p})),true)}
 function vRoteiro(){
-  const t=T();if(!t)return hd('Roteiro','','plano')+noTrip();const c=calc(t),L=!!t.lock,SC=sugCount(t);
+  const t=T();if(!t)return hd('Roteiro','','plano')+noTrip();const c=calcNovo(calc(t)),L=!!t.lock,SC=sugCount(t);
   let h=hd('Roteiro',esc(t.nome)+' · um dia por linha','plano');h+='<div class="wrap">';
   if(L)h+=lockBanner(t,c);else h+=missCard(t)+``;
   let km=0,mn=0,tp=0;
