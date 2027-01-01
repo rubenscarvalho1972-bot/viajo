@@ -122,7 +122,7 @@ function vPlano(){
   const d=t.dias[ui.day],di=ui.day;
   let h=hd(`<span class="h2l">${esc(t.nome)}</span>`,'Plano · '+t.dias.length+' dia'+(t.dias.length>1?'s':'')+' · '+ddmm(t.inicio)+' a '+ddmm(t.fim),'',hbtn('roteiro','list','Roteiro')+hbtn('config','gear','Dados'));
   h+='<div class="wrap">';
-  if(t.lock)h+=FREE?`<div class="alert ok">${ic('edit',22)}<div class="sm"><b>Dia ${ui.day+1} ainda não começou: dá para mudar.</b><br><span class="mu">O Resultado compara com o plano original.</span></div></div>`:lockBanner(t,c);
+  if(t.lock)h+=FREE?`<div class="alert ok">${ic('edit',22)}<div class="sm"><b>Dia ${ui.day+1} ainda não começou: dá para mudar.</b><br><span class="mu">Quando o dia começar, o plano dele fica valendo.</span></div></div>`:lockBanner(t,c);
   if(!t.lock)h+=planLine(t,c);
   if(t.status==='plano'&&(ms(t.inicio+'T00:00')-Date.now())/864e5<=1)h+=`<button class="btn" data-act="startTrip">${ic('dep')}Iniciar viagem</button>`;
   h+=`<div class="days" role="tablist">${t.dias.map((x,i)=>{const n=dayPend(t,i).length;return `<button role="tab" aria-selected="${i===ui.day}" class="${i===ui.day?'on':''}" data-act="day" data-i="${i}"><span class="dl">Dia ${i+1}${n&&!L?`<i aria-label="${pendTxt(n)}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${i===ui.day?'currentColor':'var(--or)'};margin-left:4px;vertical-align:middle"></i>`:''}</span><span>${wd(x.data)+' '+ddmm(x.data)}</span></button>`}).join('')}</div>`;

@@ -63,8 +63,8 @@ function calc(t){
     /* decisão A (14/12): o combustível real do dia é o do km rodado no dia (hodômetro) × consumo × preço médio pago; o valor da bomba fica no total e no Acerto */
     let fkm=null;if(FA){fkm=dayKmHod(hods,di);if(fkm!=null){const kml=consReal>0&&full.length>1?consReal:/* 17/12 (simulação Férias): antes de medir, o consumo previsto DO DIA (estrada), não a média da viagem com off-road */(()=>{const L=its.reduce((a,it)=>a+(+(it.cc&&it.cc.combustivel)||0),0)/(+preco||1),K=its.reduce((a,it)=>a+(+it.km||0),0);return L>0&&K>0?K/L:(litros?cumKm/litros:+car.kml?.estrada||10)})()/* 14/12 (simulação): o 1º abastecimento não diz o consumo (o tanque pode não ter saído cheio) */,pr=litReal>0?fills.reduce((a,g)=>a+(g.galao?0:g._v),0)/litReal:preco;const fz=t.fuelFix&&(t.fech||{})[d.id]?t.fuelFix[d.id]:null,fv=fz!=null?+fz:fkm/kml*pr;/* 29/12 (Rubens): o gasto do dia é o pago na bomba em todas as telas; o rodado fica só como informação */r.combKm=fv}}
     return {d,di,its,cc,plan:its.reduce((a,it)=>a+it.tot,0),rc:r,real,fkm,km:its.reduce((a,it)=>a+it.km,0),min:its.reduce((a,it)=>a+(it.pi?legMin(it.p.trecho)*ritOf(t):0),0),regs:regs.filter(x=>x._dia===di)}});
-  /* 01/01 (Rubens, A): dia futuro replanejado durante a viagem — o previsto (e o Resultado) continua sendo o do plano original */
-  if(t.lock&&t.lock.dias0&&!t._orig){const o=origCalc(t);if(o)c.days.forEach(day=>{const od=o.days.find(x=>x.d.id===day.d.id),d0=t.lock.dias0.find(x=>x.id===day.d.id);if(!od||!d0||planSig(day.d)===planSig(d0))return;day.replan=1;day.planNovo=day.plan;day.ccNovo=day.cc;c.totPlan+=od.plan-day.plan;CATS.forEach(([k])=>{c.pc[k]=(c.pc[k]||0)+(od.cc[k]||0)-(day.cc[k]||0)});day.plan=od.plan;day.cc=od.cc});c.limite=c.totPlan*(1+margOf(t)/100)}
+  /* 01/01 (Rubens, 0.9.69): planejado dia a dia — cada dia vale o plano que tinha quando começou (dia começado fica travado); o plano de antes da saída fica só como referência */
+  if(t.lock&&t.lock.dias0&&!t._orig){const o=origCalc(t);if(o&&Math.abs(o.totPlan-c.totPlan)>=1)c.totOrig=o.totPlan}
   return c;
 }
 function regDay(t,c,r){const AD=allDays(t),n=AD.length;if(r.pid&&(r.tipo==='chegada'||r.tipo==='saida')){const it=c.items.find(i=>i.p.id===r.pid);if(it)return it.di}if(r.tipo==='gasto'&&r.em){/* 16/12 (usuário novo): gasto lançado numa parada conta no dia da parada */const em=String(r.em);if(!em.startsWith('r:')){const it=c.items.find(i=>i.p.id===em);if(it)return it.di}}
@@ -105,8 +105,8 @@ function payers(t,c){const n=t.pessoas.length||1;const paid=t.pessoas.map(()=>0)
 const planSig=d=>JSON.stringify((d&&d.paradas||[]).map(p=>[p.tipo,p.local,p.hora,+p.custo||0,+(p.trecho&&p.trecho.km)||0,p.hosp&&[p.hosp.tipo,+p.hosp.valor||0]]));
 const _origC=new WeakMap();function origCalc(t){const D=t.lock&&t.lock.dias0;if(!D)return null;const k=_origC.get(D);if(k&&k.car===t.lock.car)return k.c;try{const v=Object.assign({},t,{dias:D,regs:[],lock:Object.assign({},t.lock,{dias0:null}),_orig:1});const oc=calc(v);_origC.set(D,{car:t.lock.car,c:oc});return oc}catch(e){logErr(e,'origCalc');return null}}
 /* dia que ainda não começou, numa viagem em andamento: pode ser replanejado (01/01) */
-/* Plano de um dia replanejado mostra os valores novos; Resultado e Diário usam os do plano original */
-function calcNovo(c){if(!c.days.some(d=>d.replan))return c;const dif=c.days.reduce((a,d)=>a+(d.replan?d.planNovo-d.plan:0),0),f=c.totPlan?c.limite/c.totPlan:1;return {...c,totPlan:c.totPlan+dif,limite:(c.totPlan+dif)*f,days:c.days.map(d=>d.replan?{...d,plan:d.planNovo,cc:d.ccNovo}:d)}}
+/* 0.9.69: Plano, Diário e Resultado usam o mesmo previsto (o plano atual) */
+function calcNovo(c){return c}
 function dayFree(t,di){try{if(!t||!t.lock||t.status!=='andamento'||t._orig)return false;const c=calc(t);if(di<=curDay(t,c))return false;return !(t.regs||[]).some(r=>r._dia===di)}catch(e){return false}}
 function ensureOrig(t){if(t&&t.lock&&!t.lock.dias0){const D=clone(t.dias);D.forEach(d=>delete d.rota);t.lock.dias0=D}}
 function lockPlan(t,ts){if(t.lock)return;t.lock={ts:ts||nowL(),car:clone(S.car),prm:{preco:+t.preco||0,galoes:+t.galoes||0,meal:Object.assign({},MEAL,t.refeicao||{},{cafeAc:0,jantarAc:0}),n:t.pessoas.length||1,margem:+t.margem||0,ritmo:ritOf(null)}}}
