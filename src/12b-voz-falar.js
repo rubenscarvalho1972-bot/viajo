@@ -89,13 +89,14 @@ function falaSnap(){const txt=x=>{const e=$(x);return e?e.textContent.trim():''}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#sheet [data-act=sheetOk],#sheet [data-act=paradaSaiSem],#sheet [data-act=pendSem]');if(!b||!$('#pFala'))return;if(!val('pFala')&&!(ui.falaHeard||[]).length)return;const snap={...falaSnap(),botao:b.dataset.act==='sheetOk'?b.textContent.trim():b.dataset.act},box=$('#pFala');/* só registra se salvou de verdade (a tela fechou ou mudou) */setTimeout(()=>{if(!document.body.contains(box)||!$('#ov.show'))falaLog(snap)},350)},true);
 function falaBox(id,ph){ui.falaHeard=[];falaOn=null;falaBusy=false;falaSeq++;return `<button type="button" class="btn" style="width:100%;min-height:60px;font-size:21px" data-act="falar" data-t="${id}">${ic('mic',22)}Falar</button><div class="xs mu" style="text-align:center;margin:4px 0">toque, fale e espere · ou escreva abaixo</div><textarea class="inp" id="${id}" style="height:64px;font-size:17px" placeholder="${ph||'Ex.: abasteci 40 litros 280 reais, almoço 85,90, pagou Ari'}"></textarea><div id="${id}Msg"></div>`}
 /* microfone: plugin de voz do Android (APK) ou o do navegador */
-let falaOn=null,falaSeq=0,falaBusy=false;
+let falaOn=null,falaSeq=0,falaBusy=false,falaTgt=null;
 /* 23/12 (Rubens, "Isso"): tocar, falar e aceitar sozinho na pausa; não trava (volta sozinho); botão vermelho "Ouvindo… pode falar"; vibra ao começar e ao terminar; o texto aparece enquanto fala */
 function falaVib(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 function falaErr(m){m=String(m||'');return /\b9\b|permiss/i.test(m)?'Sem permissão para o microfone. Libere em Configurações › Apps › Viajô.':/\b8\b|busy/i.test(m)?'O microfone estava ocupado. Toque e fale de novo.':/\b[67]\b|no match|speech timeout|didn.t (understand|match)/i.test(m)?'Não ouvi nada. Toque e fale de novo.':/\b[12]\b|network|not available|unavailable|offline/i.test(m)?'Sem internet e sem o português offline no celular. Escreva no campo, ou baixe o português offline nas configurações de voz do Google.':'Não entendi a fala. Tente de novo ou escreva.'}
 async function falar(btn,targetId){const out=$('#'+targetId);if(!out)return;const SR=window.Capacitor?.Plugins?.SpeechRecognition,W=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(falaOn){try{falaOn()}catch(e){}return}if(falaBusy)return;falaBusy=true;
-  const lab=`${ic('mic',22)}Falar`,live=$('#'+targetId+'Live')||(()=>{const d=document.createElement('div');d.id=targetId+'Live';d.className='sm';d.style.cssText='text-align:center;color:var(--a);margin:4px 0';btn.insertAdjacentElement('afterend',d);return d})();
+  /* 01/01 (usuário novo S8): tocar noutro Falar enquanto um ouve — desliga o que ouvia e já começa o novo */
+  if(falaOn){const same=falaTgt===targetId;try{falaOn()}catch(e){}if(same)return;for(let i=0;i<20&&falaBusy;i++)await new Promise(r=>setTimeout(r,100))}if(falaBusy)return;falaBusy=true;falaTgt=targetId;
+  const lab=`${ic('mic',22)}${btn.dataset.lab||'Falar'}`,live=$('#'+targetId+'Live')||(()=>{const d=document.createElement('div');d.id=targetId+'Live';d.className='sm';d.style.cssText='text-align:center;color:var(--a);margin:4px 0';btn.insertAdjacentElement('afterend',d);return d})();
   const seq=++falaSeq;let finished=false,heard='',wd=null,subs=[],t0=0,sawStart=false,stopping=false;
   const mine=()=>seq===falaSeq&&document.body.contains(btn);
   const cleanup=()=>{clearTimeout(wd);subs.forEach(h=>{try{h.remove&&h.remove()}catch(e){}});subs=[]};

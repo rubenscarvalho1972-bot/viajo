@@ -11,7 +11,7 @@ pg.reload();pg.wait_for_timeout(1300)
 # Encerrar: Relato do dia com Falar
 pg.evaluate(MOCK);pg.locator('#app [data-act=fech]').first.scroll_into_view_if_needed();pg.locator('#app [data-act=fech]').first.click(timeout=10000);pg.wait_for_timeout(800)
 if pg.locator('#sheet [data-act=relOpen]').count():pg.click('#sheet [data-act=relOpen]');pg.wait_for_timeout(300)
-chk('Encerrar: Relato do dia tem botão Falar',pg.locator('#sheet [data-act=falar][data-t=rRel]').is_visible())
+chk('Encerrar: Relato do dia tem botão Falar relato',pg.locator('#sheet [data-act=falar][data-t=rRel]').is_visible() and 'Falar relato' in pg.locator('#sheet [data-act=falar][data-t=rRel]').inner_text())
 pg.locator('#sheet [data-act=falar][data-t=rRel]').scroll_into_view_if_needed();pg.click('#sheet [data-act=falar][data-t=rRel]');pg.wait_for_timeout(1200);foto(pg,'encerrar')
 chk('Encerrar: fala entra no relato',pg.input_value('#rRel')=='estrada boa e o almoço foi ótimo',pg.input_value('#rRel'))
 pg.keyboard.press('Escape');pg.wait_for_timeout(500)
