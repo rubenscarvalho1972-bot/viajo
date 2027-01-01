@@ -32,9 +32,9 @@ chk('busca do lugar mostra opções',gp.count()>0)
 if gp.count():gp.first.click();pg.wait_for_timeout(1500)
 if pg.locator('#sHora').count():pg.fill('#sHora','12:00')
 pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(2500)
-t=st();n1=len(t['dias'][1]['paradas'])
-chk('parada acrescentada no dia 2',n1==n0+1,(n0,n1,pg.inner_text('#sheet')[:200] if pg.locator('#ov.show').count() else ''))
-chk('plano original guardado (lock.dias0)',bool(t['lock'].get('dias0')) and len(t['lock']['dias0'][1]['paradas'])==n0)
+t=st();n1=len(t['dias'][1]['paradas']);print('PAR',[(p.get('hora'),p['tipo'],p.get('local'),p.get('est')) for p in t['dias'][1]['paradas']])
+chk('parada acrescentada no dia 2',any((p.get('local') or '')=='Campo Grande' for p in t['dias'][1]['paradas']),(n0,n1,pg.inner_text('#sheet')[:200] if pg.locator('#ov.show').count() else ''))
+chk('plano original guardado (lock.dias0)',bool(t['lock'].get('dias0')) and len(t['lock']['dias0'][1]['paradas'])==n0 and not any((p.get('local') or '')=='Campo Grande' for p in t['lock']['dias0'][1]['paradas']))
 import re as _r
 def pv():
     m=_r.search(r'Previsto\s*R\$\s*([\d.]+)',pg.inner_text('#app'));return m.group(1) if m else None

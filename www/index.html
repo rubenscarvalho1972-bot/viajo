@@ -218,7 +218,7 @@ button.sm[data-act=pendAll]{min-height:44px!important;height:auto!important}
 a[data-act=legOne]{min-width:44px;justify-content:center}
 summary .xs.mu[style*=ellipsis]{white-space:normal!important}
 
-/* 29/12 (usuário novo): os três números do cartão (Faltam, Chegada, Hodômetro) não se encostam com letra grande */.g3{column-gap:12px}.g3 .big{font-size:clamp(16px,6vw,24px)!important;overflow:hidden}
+/* 29/12 (usuário novo): os três números do cartão (Faltam, Chegada, Hodômetro) não se encostam com letra grande */.g3{column-gap:10px;grid-template-columns:repeat(3,auto);justify-content:space-between}.g3 .big{font-size:clamp(15px,5.6vw,23px)!important}
 </style>
 </head>
 <body>
@@ -244,7 +244,7 @@ const TERR=[['estrada','Estrada'],['terra','Terra'],['offroad','Off-road']];
 const TERRN=Object.fromEntries(TERR);
 const COMBS=['Gasolina','Etanol','Flex','Diesel'];
 const KEY='viajo.v1';
-const APPV='0.9.67';
+const APPV='0.9.68';
 /* checklist genérica inicial: cada usuário edita grupos e itens e salva como a sua lista */
 const CK0=[["Documentos",["CNH","Documento do carro (CRLV)","RG","Passaporte","Cartões de crédito e débito","Dinheiro trocado (pedágio, estacionamento, gorjeta)","Reservas de hospedagem impressas","Apólice do seguro do carro","Carteirinha do plano de saúde","Autorização de viagem para menor (se for criança sem os pais)"]],["Documentos – Offline",["CNH digital","CRLV digital","Reservas de hospedagem salvas","Seguro e assistência 24 h","Carteirinha do plano de saúde","App do banco e Pix funcionando","Mapas offline baixados","Habilitar Roaming internacional"]],["Carro – Revisão",["Revisão em dia","Óleo do motor no nível","Água do radiador no nível","Fluido de freio","Água do limpador do para-brisa","Pneus calibrados","Estepe calibrado e em bom estado","Faróis, lanternas, setas e luz de freio","Palhetas do limpador","Bateria","Tag de pedágio com saldo","Tanque cheio","Fusíveis reservas","Lâmpadas reservas"]],["Carro – Equipamentos",["Triângulo","Macaco e chave de roda","Chave do parafuso antifurto da roda","Cabos de chupeta","Lanterna","Chave reserva do carro"]],["Roupas",["Camisetas","Bermudas","Calças","Cuecas","Meias","Cintos","Casaco ou roupa de frio","Capa de chuva ou guarda-chuva","Roupa de banho","Calçado confortável","Chinelo","Pijama","Boné ou chapéu"]],["Saúde e higiene",["Remédios de uso contínuo","Receitas dos remédios","Kit de primeiros socorros","Analgésico e antitérmico","Remédio para enjoo e para diarreia","Repelente","Protetor solar","Escova, pasta e higiene pessoal","Toalhas","Óculos de sol","Óculos de grau reserva"]],["Eletrônicos",["Carregadores e cabos","Power Bank (carregado)","Fones de ouvido","Câmera e baterias","Adaptador de tomada","Filtro de linha"]],["Comida e conforto na estrada",["Água","Lanches","Cooler ou bolsa térmica","Geladeira 12v","Garrafa térmica de café","Lenços umedecidos","Papel higiênico","Travesseiro e manta para quem vai atrás"]],["Casa (antes de sair)",["Lixo fora","Geladeira sem comida que estraga","Gás fechado","Aparelhos fora da tomada","Registro de água fechado","Janelas e portas trancadas","Plantas e animais com alguém cuidando","Avisar vizinho ou portaria","Correspondência com alguém recolhendo"]],["Off-road",["Compressor de ar","Calibrador de pressão","Cinta de reboque e manilhas","Pá","Pranchas de desatolar","Galões de combustível","Funil","Kit de reparo de pneu","Rádio ou comunicador","Trilha (GPX) carregada no celular","Luvas de trabalho","Água extra"]],["Camping",["Barraca","Sacos de dormir","Isolante ou colchão","Lanternas","Lanterna de cabeça","Fogareiro e gás","Panelas, pratos e talheres","Isqueiro ou fósforo","Cadeiras e mesa","Lona","Cordas","Canivete"]],["Crianças",["Cadeirinha ou assento de elevação","Brinquedos e jogos para a estrada","Fraldas e lenços","Remédios infantis","Lanches extras"]]];
 const CK0_0919=[['Documentos',['CNH','Documento do carro (CRLV)','RG ou documento com foto','Cartões e algum dinheiro','Reservas de hospedagem','Seguro e assistência 24 h (telefone anotado)']],['Carro',['Revisão em dia','Pneus calibrados e estepe','Óleo e água do radiador','Triângulo, macaco e chave de roda','Luzes e palhetas','Tag de pedágio']],['Bagagem',['Roupas','Remédios de uso contínuo','Kit de primeiros socorros','Carregadores e cabos','Higiene pessoal','Óculos de sol e protetor','Água e lanches para a estrada']]];
@@ -871,9 +871,11 @@ const _sig={},_heal={},_org={};
 let replanBusy=false;
 const daySig=d=>d.paradas.map(p=>[p.id,p.geo?(+p.geo.lat).toFixed(3)+','+(+p.geo.lon).toFixed(3):'-',+p.trecho?.km||0,p.trecho?.terreno||''].join('|')).join(';');
 const distToRoute=(r,g)=>{let m=Infinity;(r.pts||[]).forEach(q=>{const x=hav(q,[+g.lat,+g.lon]);if(x<m)m=x});return m};
-async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+/* 01/01: em viagem, o planejamento automático roda só nos dias que ainda não começaram e que o usuário já mudou */
+const replDay=(t,di)=>{try{const d=t.dias[di],L=t.lock;if(!L||t.status!=='andamento'||!L.dias0||!dayFree(t,di))return false;const d0=L.dias0.find(x=>x.id===d.id);return !d0||planSig(d)!==planSig(d0)}catch(e){return false}};
+async function replan(t){if(replanBusy||!t)return;const livre=!!(t.lock&&t.status==='andamento'&&t.lock.dias0);if(!livre&&(t.lock||t.status!=='plano'))return;if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
   
-  const todo=t.dias.map((d,di)=>({d,di})).filter(({d})=>_sig[d.id]!==daySig(d)||d.paradas.some((p,i)=>i>0&&p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)));
+  const todo=t.dias.map((d,di)=>({d,di})).filter(({d,di})=>(!livre||replDay(t,di))).filter(({d})=>_sig[d.id]!==daySig(d)||d.paradas.some((p,i)=>i>0&&p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad&&!(autoFail[p.id]>Date.now()-60000)));
   if(!todo.length){await autoAdj(t,new Set());return}replanBusy=true;calcOn(1);let ch=false;
   /* trecho de estrada com km impossível para a distância entre os pontos (dado velho, lugar trocado): refaz pelo mapa, uma vez por situação */
   todo.forEach(({d})=>d.paradas.forEach((p,i)=>{if(!i)return;const pr=d.paradas[i-1],tr=p.trecho;if(!tr||isOff(tr)||tr.conf||tr.bad||!pr.geo||!p.geo)return;const lr=hav([+pr.geo.lat,+pr.geo.lon],[+p.geo.lat,+p.geo.lon]),km=+tr.km||0;if(!((lr>5&&km<lr*0.85)||km>lr*5+100))return;
@@ -895,10 +897,10 @@ async function replan(t){if(replanBusy||!t||t.lock||t.status!=='plano')return;if
   await autoAdj(t,moved)}
 /* d.adjK: estado do dia na última tentativa de ajuste (fica salvo: não repete a cada vez que abre o app) */
 const adjKey=(t,d)=>daySig(d)+'|'+JSON.stringify(crit(t))+'|'+d.paradas.map(p=>p.hora||'').join();
-async function autoAdj(t,moved){if(!t||t.lock||t.status!=='plano'||ui.redoBusy!=null||replanBusy)return;if(document.getElementById('ov')?.classList.contains('show'))return;/* janela aberta: espera fechar (o render seguinte tenta de novo) */if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
-  for(let di=0;di<t.dias.length;di++){const d=t.dias[di];if(ui.redoBusy!=null||document.getElementById('ov')?.classList.contains('show'))return;const why=moved.has(d)&&d.paradas.some((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p))?'orig':needAdj(t,di);if(!why)continue;const k=adjKey(t,d);if(d.adjK===k)continue;d.adjK=k;await redoDay(t,di,'auto');d.adjK=adjKey(t,d);save()}}
+async function autoAdj(t,moved){const livre=!!(t&&t.lock&&t.status==='andamento'&&t.lock.dias0);if(!t||(!livre&&(t.lock||t.status!=='plano'))||ui.redoBusy!=null||replanBusy)return;if(document.getElementById('ov')?.classList.contains('show'))return;/* janela aberta: espera fechar (o render seguinte tenta de novo) */if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+  for(let di=0;di<t.dias.length;di++){const d=t.dias[di];if(livre&&!replDay(t,di))continue;if(ui.redoBusy!=null||document.getElementById('ov')?.classList.contains('show'))return;const why=moved.has(d)&&d.paradas.some((p,i)=>i>0&&p!==dayEnd(d)&&isEst(p))?'orig':needAdj(t,di);if(!why)continue;const k=adjKey(t,d);if(d.adjK===k)continue;d.adjK=k;await redoDay(t,di,'auto');d.adjK=adjKey(t,d);save()}}
 /* o dia precisa de ajuste? só olha as paradas sugeridas que ninguém mexeu */
-function needAdj(t,di){const d=t.dias[di],end=dayEnd(d);if(!end||isDest(d)||t.lock||t.status!=='plano')return '';const ps=d.paradas,est=p=>p!==end&&isEst(p)&&!userTouched(p);if(!ps.some((p,i)=>i>0&&est(p)))return '';
+function needAdj(t,di){const d=t.dias[di],end=dayEnd(d);if(!end||isDest(d)||((t.lock||t.status!=='plano')&&!replDay(t,di)))return '';const ps=d.paradas,est=p=>p!==end&&isEst(p)&&!userTouched(p);if(!ps.some((p,i)=>i>0&&est(p)))return '';
   const sm=simulate(t),cr=crit(t),LA=hm(cr.almIni)??690,LB=Math.max(hm(cr.almFim)??750,LA);
   if(ps.some((p,i)=>i>0&&est(p)&&has(p,'refeicao')&&sm.arr[p.id]!=null&&(sm.arr[p.id]<LA-30||sm.arr[p.id]>LB+30)))return 'almoço';
   if(ps.filter((p,i)=>i>0&&has(p,'refeicao')&&sm.arr[p.id]!=null&&sm.arr[p.id]>=LA-90&&sm.arr[p.id]<=960).length>1&&ps.some((p,i)=>i>0&&est(p)&&has(p,'refeicao')))return 'almoço';
