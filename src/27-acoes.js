@@ -116,6 +116,7 @@ case 'dayMore':{if(!t||t.lock)break;const i=+el.dataset.i,e=dayEnd(t.dias[i]);co
   case 'lugUp':{const L=t.lugares||[],i=L.findIndex(x=>x.id===el.dataset.id);if(i<0)break;const l=L[i],d=lugDayOf(t,l);let j=-1;for(let k=i-1;k>=0;k--){const dk=L[k].tipo==='hotel'&&lugDayOf(t,L[k]);if(dk&&d&&dk.i===d.i){j=k;break}}if(j>=0){L.splice(i,1);L.splice(j,0,l);save()}closeSheet();openLug();break}
   case 'lugDel':{const L=t.lugares||[],i=L.findIndex(x=>x.id===el.dataset.id);if(i<0)break;const snap=JSON.stringify(t);L.splice(i,1);t.dias.forEach(d=>d.paradas.forEach(q=>{if(q.hosp&&q.hosp.lug===el.dataset.id)delete q.hosp.lug}));save();closeSheet();openLug();showUndo(t,snap,'Tirado da lista.');break}
   case 'hLugUse':hLugUse(el.dataset.id);break;
+  case 'sLugAll':{const m=$('#sLugMais');if(m)m.style.display='';el.remove();break}
   case 'sLugUse':{const l=(t.lugares||[]).find(x=>x.id===el.dataset.id);if(!l)break;const x={lat:l.lat,lon:l.lon,label:l.end||l.lbl||l.nome};const inp=$('#sLocal');if(inp)inp.value=x.label;ui.geoPick=x;ui.geoPickUser=true;const gl=$('#geoList');if(gl)gl.innerHTML='';const nm=$('#sNome');if(nm)nm.value=l.nome||nm.value||short(x.label);pinNote();if(ui.formPrev)routeForm();if($('#geoConf'))geoConf();break}
   case 'goRot':location.hash='roteiro';break;
   case 'faltaGo':{closeSheet();const f=el.dataset.f;location.hash=el.dataset.r;setTimeout(()=>{const x=document.getElementById(f);if(x){x.scrollIntoView({block:'center'});x.focus&&x.focus()}},250);break}
