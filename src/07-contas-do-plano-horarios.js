@@ -1,7 +1,7 @@
 /* ---------- contas do plano: horários, refeições, custos e paradas sugeridas ---------- */
 function prevTripEnd(t){const o=S.trips.filter(x=>x!==t&&x.fim&&x.fim<=t.inicio).sort((a,b)=>b.fim.localeCompare(a.fim))[0];if(!o)return null;const ps=o.dias.flatMap(d=>d.paradas);const last=ps[ps.length-1];return last?{local:last.local,addr:addrOf(last),geo:last.geo,nome:o.nome}:null}
 function originDay1(t){const k=t.origem||(S.casa?'casa':'outro');if(k==='casa')return {local:'Casa',addr:S.casa||'',geo:S.casaGeo,why:'casa'};if(k==='anterior'){const e=prevTripEnd(t);if(e)return {local:e.local,addr:e.addr,geo:e.geo,why:'fim de '+e.nome}}return {local:t.origemTxt||'',addr:t.origemTxt||'',geo:t.origemGeo,why:'outro'}}
-function syncOrigins(t){if(!t||!t.dias||t.lock)return;t.dias.forEach((d,i)=>{let s0=d.paradas[0];if(!s0||s0.tipo!=='saida'){s0={id:uid(),tipo:'saida',hora:'',local:'',custo:0,nota:'',trecho:{km:0,min:0,terreno:'estrada'},auto:true};d.paradas.unshift(s0)}
+function syncOrigins(t){if(!t||!t.dias)return;if(t.lock&&!(t.status==='andamento'&&t.dias.some((d,i)=>dayFree(t,i))))return;t.dias.forEach((d,i)=>{if(t.lock&&!dayFree(t,i))return;let s0=d.paradas[0];if(!s0||s0.tipo!=='saida'){s0={id:uid(),tipo:'saida',hora:'',local:'',custo:0,nota:'',trecho:{km:0,min:0,terreno:'estrada'},auto:true};d.paradas.unshift(s0)}
   const ix=d.paradas.findIndex((p,k)=>k>0&&p.tipo==='saida');if(ix>0)d.paradas.splice(ix,1);
   s0.trecho={km:0,min:0,terreno:'estrada'};
   if(i===0){const o=originDay1(t);s0.local=o.local;s0.addr=o.addr;s0.why=o.why;if(o.geo)s0.geo=o.geo;else delete s0.geo}
