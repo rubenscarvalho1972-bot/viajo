@@ -1,4 +1,4 @@
-# 01/01/2027 (Rubens, A): em viagem, os dias que ainda não começaram podem ser replanejados; o Resultado compara com o plano original
+# 01/01/2027 (Rubens): em viagem, os dias que ainda não começaram podem ser replanejados; planejado dia a dia (0.9.69): cada dia vale o plano que tinha quando começou; o plano de antes da saída fica como referência no Resultado
 import os,sys,json;os.environ.setdefault('UXOUT','/tmp/v80');os.makedirs(os.environ['UXOUT'],exist_ok=True);os.environ['UXTRIP']='Pantanal';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ux'));from ux import abrir,foto
 pw,b,pg=abrir('viagens');errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
 ok=0;N=0
@@ -41,11 +41,18 @@ def pv():
 pg.goto(pg.url.split('#')[0]+'#plano');pg.wait_for_timeout(900);pg.locator('#app [data-act=day][data-i="1"]').click();pg.wait_for_timeout(600);foto(pg,'dia2_depois')
 pg.wait_for_timeout(5000);t=st();np_=[p for p in t['dias'][1]['paradas'] if 'Campo Grande'==(p.get('local') or '')]
 chk('trecho da parada nova calculado pelo mapa',np_ and (np_[0].get('trecho') or {}).get('km',0)>0 and np_[0].get('geo'),json.dumps(np_,ensure_ascii=False)[:300])
-chk('Plano do dia 2 mostra o previsto novo (mudou com a parada)',pv() and pv()!='978',pv())
+PV2=pv();chk('Plano do dia 2 mostra o previsto novo (mudou com a parada)',PV2 and PV2!='978',PV2)
 pg.goto(pg.url.split('#')[0]+'#resultado');pg.wait_for_timeout(900);res1=pg.inner_text('#app')
 import re
 def prev(x):
     m=re.search(r'Viagem toda: R\$\s*([\d.]+)',x);return m.group(1) if m else None
-chk('Resultado: previsto igual ao do plano original',prev(res0)==prev(res1) and prev(res0),(prev(res0),prev(res1)))
+chk('Resultado: previsto = plano atual (mudou com a parada)',prev(res1) and prev(res0) and prev(res1)!=prev(res0),(prev(res0),prev(res1)))
+chk('Resultado: plano de antes da saída como referência',_r.search(r'Plano de antes da saída: R\$\s*'+_r.escape(prev(res0)),res1) is not None,res1[:500])
+dia2=_r.search(r'Dia 2 10/12\s+([\d.]+)',res1);chk('Resultado: Dia 2 com o previsto novo',dia2 and dia2.group(1)==PV2,(dia2.group(1) if dia2 else None,PV2))
+# o dia 2 começa: fica travado com o plano novo
+pg.evaluate("""()=>{const S=JSON.parse(localStorage.getItem('viajo.v1'));const t=S.trips.find(x=>x.id===S.cur);t.regs.push({id:'s2',tipo:'saida',pid:t.dias[1].paradas[0].id,ts:t.dias[1].data+'T06:40',hod:228900,_dia:1});localStorage.setItem('viajo.v1',JSON.stringify(S))}""")
+pg.reload();pg.wait_for_timeout(1500);pg.goto(pg.url.split('#')[0]+'#plano');pg.wait_for_timeout(900);pg.locator('#app [data-act=day][data-i="1"]').click();pg.wait_for_timeout(600)
+chk('dia 2 começou: travado',pg.locator('#app [data-act=addStop]').count()==0 and 'ainda não começou' not in pg.inner_text('#app'))
+chk('dia 2 travado mantém o previsto novo',pv() and pv()!='978',pv())
 chk('sem erros',not errs,errs)
 print(f'{ok}/{N}');b.close();pw.stop()
