@@ -12,7 +12,8 @@ function syncOrigins(t){if(!t||!t.dias)return;if(t.lock&&!(t.status==='andamento
 const SPD={estrada:80,terra:40,offroad:25,trilha:15};
 const hm=x=>{if(!x)return null;const [a,b]=String(x).split(':');const v=(+a)*60+(+b||0);return isFinite(v)?v:null};
 /* hora digitada pelo usuário: parada estimada antiga (sem horaAuto) guardava a hora calculada, não conta */
-const typedH=p=>!!p.hora&&(p.horaAuto===false||(!p.est&&!p.horaAuto));
+/* 01/01/2027 (Rubens): só conta como horário do usuário o que ele FIXOU (reserva, check-in); os demais são calculados */
+const typedH=p=>!!p.hora&&p.fixa===true;
 /* hora digitada em minutos absolutos: a mais perto da hora de referência, mas nunca mais de 8 h depois dela (06:30 numa chegada às 20:00 é atraso, não a manhã seguinte) */
 const absH=(h,ref)=>{if(h==null||ref==null)return h;const c=[h-1440,h,h+1440,h+2880].filter(x=>x<=ref+480);return c.length?c.reduce((a,b)=>Math.abs(b-ref)<Math.abs(a-ref)?b:a):h};
 const clk=m=>{m=Math.round(m);m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
@@ -98,10 +99,24 @@ function simulate(t){const RIT=ritOf(t);const CAR=carOf(t),cr=crit(t),cap=+CAR.t
   return {sug:sug.filter(x=>!ign.has(x.key)&&!(ign.has(x.old)&&sug.filter(y=>y.old===x.old).length===1)),arr,dep,cr,late}}
 /* parada sem hora informada: mostra a hora calculada pelo app */
 /* horário digitado que não dá para cumprir: troca pelo horário calculado pelos trechos */
-function fixLate(t){let ch=0;if(t.status==='concluida')return 0;for(let k=0;k<6;k++){let sm;try{sm=simulate(t)}catch(e){return ch}const ids=Object.keys(sm.late||{});if(!ids.length)break;ids.forEach(id=>{const {p}=findStop(t,id);if(p){p.hora=sm.late[id].calc;p.horaAuto=true;ch++}})}return ch}
-let _smc=null;const lateOf=(t,p)=>{try{if(!_smc||_smc.t!==t)_smc={t,sm:simulate(t)};return (_smc.sm.late||{})[p.id]||null}catch(e){return null}};const nextDay=(t,p)=>{try{if(!_smc||_smc.t!==t)_smc={t,sm:simulate(t)};return (_smc.sm.arr[p.id]||0)>=1440}catch(e){return false}};
-const autoH=(t,p)=>{try{if(!_smc||_smc.t!==t)_smc={t,sm:simulate(t)};const a=_smc.sm.arr[p.id];return a!=null?clk(r15(a)):'--:--'}catch(e){return '--:--'}};
-function fixDayHours(t,di){const sm=simulate(t);t.dias[di].paradas.forEach((p,i)=>{if(i>0&&sm.arr[p.id]!=null&&!typedH(p)){p.hora=clk(r15(sm.arr[p.id]));p.horaAuto=true}})}
+/* 01/01/2027 (Rubens): horários do dia calculados em cadeia, com os minutos exatos.
+   chegada = saída da parada anterior + tempo do trecho; saída = chegada + permanência.
+   Horário fixado: chegou antes → espera e segue do fixado; chegou depois → atraso e segue da chegada real. */
+function chainDay(t,di){const d=t.dias[di],o={arr:{},dep:{},wait:{},late:{}};if(!d||!d.paradas.length)return o;const ps=d.paradas,s0=ps[0];let c=hm(s0.hora)??480;o.arr[s0.id]=c;o.dep[s0.id]=c;
+  for(let i=1;i<ps.length;i++){const p=ps[i];c+=legMin(p.trecho||{});const real=c;if(typedH(p)){const h=absH(hm(p.hora),real);if(h!=null){if(h>real+0.5){o.wait[p.id]=h-real;c=h}else if(real-h>=0.5)o.late[p.id]=real-h}}o.arr[p.id]=c;c+=i===ps.length-1?0:dwOf(p);o.dep[p.id]=c}return o}
+const hrEdit=(t,di)=>t.status!=='concluida'&&(!t.lock||dayFree(t,di));
+/* grava na parada o horário calculado (minutos exatos) nos dias que ainda se pode mudar */
+function syncHours(t){let n=0;if(!t||t.status==='concluida')return 0;t.dias.forEach((d,di)=>{if(!hrEdit(t,di))return;const ch=chainDay(t,di);d.paradas.forEach((p,i)=>{if(i===0||typedH(p)||ch.arr[p.id]==null)return;const v=clk(ch.arr[p.id]);if(p.hora!==v||p.horaAuto!==true){p.hora=v;p.horaAuto=true;n++}})});return n}
+function fixLate(t){return syncHours(t)}
+let _smc=null;const chOf=(t,p)=>{const f=findStop(t,p.id);return f.d?{ch:chainDay(t,f.di),di:f.di,d:f.d}:null};const lateOf=(t,p)=>{try{const x=chOf(t,p);const m=x&&x.ch.late[p.id];return m?{plan:p.hora,calc:clk(x.ch.arr[p.id]),min:m}:null}catch(e){return null}};const nextDay=(t,p)=>{try{if(!_smc||_smc.t!==t)_smc={t,sm:simulate(t)};return (_smc.sm.arr[p.id]||0)>=1440}catch(e){return false}};
+const autoH=(t,p)=>{try{const x=chOf(t,p);const a=x&&x.ch.arr[p.id];return a!=null?clk(a):'--:--'}catch(e){return '--:--'}};
+/* cartão da parada: chegada – saída; espera ou atraso quando o horário é fixado */
+function hrsHtml(t,d,p,isEnd){const di=t.dias.indexOf(d),ch=chainDay(t,di),a=ch.arr[p.id];if(a==null||p===d.paradas[0])return esc(p.hora||(a!=null?clk(a):''));const last=isEnd||p===d.paradas[d.paradas.length-1],dw=dwOf(p);
+  let h=esc(clk(a));if(!last&&p.tipo!=='passar'&&dw>0)h+=`<span class="xs" style="display:block;font-weight:600">– ${clk(ch.dep[p.id])}</span>`;
+  if(typedH(p))h+=`<span class="xs mu" style="display:block">fixo</span>`;
+  if(ch.wait[p.id])h+=`<span class="xs" style="display:block;color:var(--mu)">espera ${ficaTxt(Math.round(ch.wait[p.id]))}</span>`;
+  if(ch.late[p.id])h+=`<span class="xs" style="display:block;color:var(--or);font-weight:700">atraso de ${ficaTxt(Math.round(ch.late[p.id]))}</span>`;return h}
+function fixDayHours(t,di){const ch=chainDay(t,di);t.dias[di].paradas.forEach((p,i)=>{if(i>0&&ch.arr[p.id]!=null&&!typedH(p)){p.hora=clk(ch.arr[p.id]);p.horaAuto=true}})}
 function applySug(t,x){const {d,p}=findStop(t,x.pid);if(!p)return null;
   let lunchCost=0,lunchAuto=true;if(x.moveFrom){const m=findStop(t,x.moveFrom).p;if(m){if(m.tipo==='refeicao'){lunchAuto=!!m.custoAuto;lunchCost=lunchAuto?0:(+m.custo||0);m.custo=0;delete m.custoAuto;const alt=(m.tambem||[]).find(k=>k!=='refeicao');m.tipo=alt||'descanso';m.tambem=(m.tambem||[]).filter(k=>k!=='refeicao'&&k!==m.tipo)}else m.tambem=(m.tambem||[]).filter(k=>k!=='refeicao')}}
   if(x.kind==='add'){if(x.pur.includes('refeicao')&&!TIPOCAT[p.tipo]&&p.tipo!=='saida'||p.tipo==='descanso'&&x.pur.includes('refeicao')){const old=p.tipo;p.tipo='refeicao';if(lunchCost)p.custo=(+p.custo||0)+lunchCost;else{p.custo=0;p.custoAuto=true}x.pur=[...x.pur,old]}p.tambem=[...new Set([...(p.tambem||[]),...x.pur])].filter(k=>k!==p.tipo&&k!=='saida'&&k!=='hospedagem'&&k!=='chegada');return null}
@@ -111,8 +126,13 @@ function applySug(t,x){const {d,p}=findStop(t,x.pid);if(!p)return null;
 /* insere np antes de p, dividindo o trecho de p */
 function splitInsert(d,p,km,min,hadMin,ter,np){const i=d.paradas.indexOf(p);km=Math.round(km);np.trecho={km,min:hadMin?Math.round(min):0,terreno:ter||p.trecho?.terreno||'estrada',ok:true};
   p.trecho=p.trecho||{km:0,min:0,terreno:'estrada'};p.trecho.km=Math.max(0,Math.round(((+p.trecho.km||0)-km)*10)/10);if(hadMin)p.trecho.min=Math.max(0,Math.round((+p.trecho.min||0)-min));d.paradas.splice(i,0,np)}
+/* parada estimada com horário novo: tira do lugar (junta os trechos) e põe onde estarei nesse horário */
+function moveByTime(t,d,p,hora){const di=t.dias.indexOf(d),i=d.paradas.indexOf(p),nx=d.paradas[i+1];if(i<1||!nx)return false;const bk=clone(d.paradas);
+  const a=p.trecho||{},b=nx.trecho||(nx.trecho={km:0,min:0,terreno:'estrada'});b.km=Math.round(((+b.km||0)+(+a.km||0))*10)/10;if(+a.min&&+b.min)b.min=(+b.min)+(+a.min);else if(+b.min&&!+a.min)b.min=0;d.paradas.splice(i,1);
+  const pl=placeByTime(t,di,hora);if(!pl){d.paradas=bk;toast('Esse horário fica fora do trajeto do dia.');return false}
+  p.hora=hora;p.horaAuto=true;p.fixa=false;p.local='Local a definir';p.est=true;delete p.geo;p.kmDia=Math.round(pl.kmDay);p.nota='Entre '+pl.prev+' e '+pl.next;splitInsert(d,pl.p,pl.km,pl.min,pl.hadMin,pl.terreno,p);ui.after=()=>estimateStops(t,[{di,p}]);return true}
 /* onde estarei neste horário? devolve o trecho e a posição dentro dele */
-function placeByTime(t,di,hora){const sm=simulate(t),d=t.dias[di];const h=absH(hm(hora),sm.dep[d.paradas[0]?.id]!=null?sm.dep[d.paradas[0].id]+360:null);if(h==null)return null;let base=0;
+function placeByTime(t,di,hora){const sm=chainDay(t,di),d=t.dias[di];const h=absH(hm(hora),sm.dep[d.paradas[0]?.id]!=null?sm.dep[d.paradas[0].id]+360:null);if(h==null)return null;let base=0;
   for(let i=1;i<d.paradas.length;i++){const p=d.paradas[i],pr=d.paradas[i-1],a=sm.dep[pr.id],tr=p.trecho||{},K=+tr.km||0;
     const M=legMin(tr);if(i>1&&sm.arr[pr.id]!=null&&h>=sm.arr[pr.id]&&h<a&&K>0)return {p,km:0,min:0,hadMin:!!(+tr.min),terreno:tr.terreno||'estrada',kmDay:base,prev:pr.local,next:p.local};if(a!=null&&K>0&&M>0&&h>=a&&h<=a+M){const f=(h-a)/M;return {p,km:K*f,min:M*f,hadMin:!!(+tr.min),terreno:tr.terreno||'estrada',kmDay:base+K*f,prev:pr.local,next:p.local}}base+=K}
   return null}

@@ -25,8 +25,9 @@ with sync_playwright() as p:
     if h.pg.locator('#ov.show').count():h.tap('#sheet [data-act=sheetOk]')
     # pergunta de ordem quando a parada seguinte não tem hora digitada
     h.load();h.tap('#app .stop[data-act]',1);h.fill('#sHora','14:00');h.tap('#sheet [data-act=sheetOk]',0,700);h.idle()
-    ok('hora depois de Lages (sem hora digitada) pergunta a ordem','Ordem' in (h.pg.inner_text('#shT') if h.pg.locator('#ov.show').count() else ''))
-    h.tap('#sheet [data-act=sheetOk]',0,3000)
+    # 01/01/2027 (Rubens): horário numa parada estimada muda a parada para onde estarei nesse horário, sem perguntar
+    ok('hora nova na estimada: muda sozinha, sem perguntar a ordem',not h.pg.locator('#ov.show').count())
+    h.pg.wait_for_timeout(3000)
     ps=T();rf=[q for q in ps if q['tipo']=='refeicao'][0];names=[q['local'][:12] for q in ps]
     ok('parada estimada movida é recolocada no trajeto',ps.index(rf)==2 and rf.get('geo') and rf['geo']['lon']>-50.33 and 'Campos Novos' not in rf['local'],(names,rf.get('geo')))
     h.pg.wait_for_timeout(3000)
@@ -45,8 +46,8 @@ with sync_playwright() as p:
     # 05/12: Refazer o dia pelo mapa (dia 4 da Formatura com almoço em São Bento do Sul)
     B=json.load(open('/home/claude/viajo-repo/tests/local/v37_gringo.json'))['dados'];B['cur']='p4gq36i3';h.load(B)
     h.pg.evaluate("()=>[...document.querySelectorAll('#app [data-act=day]')][3].click()");h.pg.wait_for_timeout(500)
-    ok('botão Refazer o dia ao lado de + Parada',h.pg.locator('#app .g2 [data-act=redoDay]').count()==1)
-    h.tap('#app [data-act=redoDay]');ok('pede confirmação','Refazer o dia 4' in h.pg.inner_text('#sheet'))
+    ok('botão Recalcular o dia ao lado de + Parada',h.pg.locator('#app .g2 [data-act=redoDay]').count()==1)
+    h.tap('#app [data-act=redoDay]');ok('pede confirmação','Recalcular o dia 4' in h.pg.inner_text('#sheet'))
     h.tap('#sheet [data-act=sheetOk]',0,500)
     for _ in range(40):
         if 'refeito' in h.pg.inner_text('#toast'):break
