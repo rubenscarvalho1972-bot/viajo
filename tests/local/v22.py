@@ -20,7 +20,11 @@ with sync_playwright() as p:
     fs=pg.evaluate("()=>[...document.querySelectorAll('.daycard button.row')].filter(b=>/autonomia|Dia longo/.test(b.textContent)).map(b=>getComputedStyle(b).fontSize)")
     dl=pg.evaluate("()=>{const e=[...document.querySelectorAll('.daycard .up, .daycard .warn')].find(x=>/Dia longo/.test(x.textContent));return e?getComputedStyle(e).fontSize:''}")
     ok('avisos do dia mesmo tamanho',fs and all(x=='14px' for x in fs) and dl=='14px',(fs,dl))
-    pg.locator('[data-act=editStop]').nth(1).click();W()
+    # 01/01/2027: dados antigos com horários velhos podem ser reajustados na abertura — espera o dia ficar livre
+    for _ in range(30):
+        pg.locator('[data-act=editStop]').nth(1).click();W()
+        if pg.locator('#ov.show').count():break
+        W(1000)
     ok('janela: ✓ só ícone',pg.inner_text('.sfoot [data-act=sheetOk]').strip()=='' and pg.get_attribute('.sfoot [data-act=sheetOk]','aria-label')=='Salvar')
     r=pg.evaluate("getComputedStyle(document.querySelector('#sheet .chips button')).borderRadius");ok('escolha no padrão dos dias (cantos 12)',r=='12px',r)
     pg.click('.sfoot [data-act=close]');W(300)
