@@ -103,7 +103,7 @@ function simulate(t){const RIT=ritOf(t);const CAR=carOf(t),cr=crit(t),cap=+CAR.t
    chegada = saída da parada anterior + tempo do trecho; saída = chegada + permanência.
    Horário fixado: chegou antes → espera e segue do fixado; chegou depois → atraso e segue da chegada real. */
 function chainDay(t,di){const d=t.dias[di],o={arr:{},dep:{},wait:{},late:{}};if(!d||!d.paradas.length)return o;const ps=d.paradas,s0=ps[0];let c=hm(s0.hora)??480;o.arr[s0.id]=c;o.dep[s0.id]=c;
-  for(let i=1;i<ps.length;i++){const p=ps[i];c+=legMin(p.trecho||{});const real=c;if(typedH(p)){const h=absH(hm(p.hora),real);if(h!=null){if(h>real+0.5){o.wait[p.id]=h-real;c=h}else if(real-h>=0.5)o.late[p.id]=real-h}}o.arr[p.id]=c;c+=i===ps.length-1?0:dwOf(p);o.dep[p.id]=c}return o}
+  for(let i=1;i<ps.length;i++){const p=ps[i];c+=legMin(p.trecho||{});const real=c;if(typedH(p)){/* fixado: o horário mais perto da chegada, até 12 h antes ou depois (07:00 depois de chegar às 22:00 é a manhã seguinte) */let h=hm(p.hora);if(h!=null){while(h<real-720)h+=1440;while(h>=real+720)h-=1440}if(h!=null){if(h>real+0.5){o.wait[p.id]=h-real;c=h}else if(real-h>=0.5)o.late[p.id]=real-h}}o.arr[p.id]=c;c+=i===ps.length-1?0:dwOf(p);o.dep[p.id]=c}return o}
 const hrEdit=(t,di)=>t.status!=='concluida'&&(!t.lock||dayFree(t,di));
 /* grava na parada o horário calculado (minutos exatos) nos dias que ainda se pode mudar */
 function syncHours(t){let n=0;if(!t||t.status==='concluida')return 0;t.dias.forEach((d,di)=>{if(!hrEdit(t,di))return;const ch=chainDay(t,di);d.paradas.forEach((p,i)=>{if(i===0||typedH(p)||ch.arr[p.id]==null)return;const v=clk(ch.arr[p.id]);if(p.hora!==v||p.horaAuto!==true){p.hora=v;p.horaAuto=true;n++}})});return n}
@@ -130,7 +130,7 @@ function splitInsert(d,p,km,min,hadMin,ter,np){const i=d.paradas.indexOf(p);km=M
 function moveByTime(t,d,p,hora){const di=t.dias.indexOf(d),i=d.paradas.indexOf(p),nx=d.paradas[i+1];if(i<1||!nx)return false;const bk=clone(d.paradas);
   const a=p.trecho||{},b=nx.trecho||(nx.trecho={km:0,min:0,terreno:'estrada'});b.km=Math.round(((+b.km||0)+(+a.km||0))*10)/10;if(+a.min&&+b.min)b.min=(+b.min)+(+a.min);else if(+b.min&&!+a.min)b.min=0;d.paradas.splice(i,1);
   const pl=placeByTime(t,di,hora);if(!pl){d.paradas=bk;toast('Esse horário fica fora do trajeto do dia.');return false}
-  p.hora=hora;p.horaAuto=true;p.fixa=false;p.local='Local a definir';p.est=true;delete p.geo;p.kmDia=Math.round(pl.kmDay);p.nota='Entre '+pl.prev+' e '+pl.next;splitInsert(d,pl.p,pl.km,pl.min,pl.hadMin,pl.terreno,p);ui.after=()=>estimateStops(t,[{di,p}]);return true}
+  p.hora=hora;p.alvo=hora;p.usr=true;p.horaAuto=true;p.fixa=false;p.local='Local a definir';p.est=true;delete p.geo;p.kmDia=Math.round(pl.kmDay);p.nota='Entre '+pl.prev+' e '+pl.next;splitInsert(d,pl.p,pl.km,pl.min,pl.hadMin,pl.terreno,p);ui.after=()=>estimateStops(t,[{di,p}]);return true}
 /* onde estarei neste horário? devolve o trecho e a posição dentro dele */
 function placeByTime(t,di,hora){const sm=chainDay(t,di),d=t.dias[di];const h=absH(hm(hora),sm.dep[d.paradas[0]?.id]!=null?sm.dep[d.paradas[0].id]+360:null);if(h==null)return null;let base=0;
   for(let i=1;i<d.paradas.length;i++){const p=d.paradas[i],pr=d.paradas[i-1],a=sm.dep[pr.id],tr=p.trecho||{},K=+tr.km||0;

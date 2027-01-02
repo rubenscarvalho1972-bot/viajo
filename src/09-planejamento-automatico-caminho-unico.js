@@ -44,7 +44,7 @@ async function redoDay(t,di,why){const d=t.dias[di];if(!d||ui.redoBusy!=null)ret
   const tot1=d.paradas.reduce((a,q,k)=>a+(k?+q.trecho?.km||0:0),0),nps=[];
   const cr0=crit(t),LT0=((hm(cr0.almIni)??690)+Math.max(hm(cr0.almFim)??750,hm(cr0.almIni)??690))/2;
   /* do usuário: pela hora digitada; almoço "perto de…" com valor ou nota (sem hora) vai para o meio da janela do almoço; o resto pela posição */
-  for(const {p,f} of keep){const pl=(typedH(p)?placeByTime(t,di,p.hora):has(p,'refeicao')?placeByTime(t,di,clk(LT0)):null)||placeByKm(t,di,f*tot1);if(pl){splitInsert(d,pl.p,pl.km,pl.min,pl.hadMin,pl.terreno,p);delete p.geo;p.est=true;nps.push({di,p})}}
+  for(const {p,f} of keep){const pl=(typedH(p)||p.alvo?placeByTime(t,di,p.alvo||p.hora):has(p,'refeicao')?placeByTime(t,di,clk(LT0)):null)||placeByKm(t,di,f*tot1);if(pl){splitInsert(d,pl.p,pl.km,pl.min,pl.hadMin,pl.terreno,p);delete p.geo;p.est=true;nps.push({di,p})}}
   for(let k=0;k<25;k++){const x=simulate(t).sug.find(y=>y.di===di);if(!x)break;const np=applySug(t,x);if(np)nps.push({di,p:np});syncOrigins(t)}
   fixDayHours(t,di);const tgt={};{const sm0=simulate(t);nps.forEach(({p})=>{if(sm0.arr[p.id]!=null)tgt[p.id]=sm0.arr[p.id]})}save();render();
   if(nps.length){await estimateStops(t,nps,true);nps.forEach(({p})=>{const i=d.paradas.indexOf(p);if(i<0)return;[p,d.paradas[i+1]].forEach(q=>{if(q&&q.trecho&&!isOff(q.trecho)&&p.geo){q.trecho.conf=true;delete autoFail[q.id]}})});for(let k=0;k<4;k++){await waitAuto();await autoLegs(t);if(!d.paradas.some(p=>p.trecho?.conf&&!isOff(p.trecho)&&!p.trecho.bad))break}fixDayHours(t,di)}
