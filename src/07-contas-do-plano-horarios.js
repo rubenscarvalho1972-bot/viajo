@@ -71,8 +71,8 @@ function ritmoAuto(){const sig=S.trips.filter(t=>t.status==='concluida').map(t=>
 const ritOf=t=>t&&t.lock?(+t.lock.prm.ritmo||1):(S.ritmoOff?1:(ritmoAuto().f||1));
 function simulate(t){const RIT=ritOf(t);const CAR=carOf(t),cr=crit(t),cap=+CAR.tanque||50,GAL=t.lock?+t.lock.prm.galoes||0:+t.galoes||0,half=cap*cr.tanque/100,LA=hm(cr.almIni)??690,LB=Math.max(hm(cr.almFim)??750,LA),LT=(LA+LB)/2,REST=+cr.descanso||120;
   let fuel=cap;const sug=[],arr={},fuelAt={},dep={},late={},IGN=new Set(t.sugIgn||[]);
-  t.dias.forEach((d,di)=>{const s0=d.paradas[0];let clock=hm(s0?.hora)??480,drive=0,lunch=false;arr[s0?.id]=clock;dep[s0?.id]=clock;
-    d.paradas.forEach((p,pi)=>{if(pi===0)return;const prev=d.paradas[pi-1],tr=p.trecho||{},K=+tr.km||0,M=legMin(tr)*RIT,kml=+CAR.kml[tr.terreno||'estrada']||10;
+  t.dias.forEach((d,di)=>{const s0=d.paradas[0];let clock=hm(s0?.hora)??480,drive=0,lunch=false;/* 0.9.72: refeição que o usuário pôs perto da hora do almoço já é o almoço do dia (o app não sugere outro) */if(d.paradas.some(q=>(q.usr||typedH(q))&&has(q,'refeicao')&&(()=>{const h=hm(q.alvo||q.hora);return h!=null&&h>=LA-90&&h<=LB+90})()))lunch=true;arr[s0?.id]=clock;dep[s0?.id]=clock;
+    d.paradas.forEach((p,pi)=>{if(pi===0)return;const prev=d.paradas[pi-1],tr=p.trecho||{},K=+tr.km||0,M=legMin(tr)/* 0.9.72: mesmo tempo de trecho que o cartão e a cadeia de horários (sem ritmo) */,kml=+CAR.kml[tr.terreno||'estrada']||10;
       if(K>0&&M>0){const Lpm=K/kml/M,kpm=K/M,road=(tr.terreno||'estrada')==='estrada';let pos=0,g=0,skipF=false;
         while(g++<30){const rem0=M-pos,lunchAhead=has(p,'refeicao')&&clock+rem0+(drive+rem0>REST+20?15:0)<=LB,fuelAhead=has(p,'abastecimento')&&fuel-Lpm*rem0>=cap*0.2;const tR=REST-drive,tF=fuelAhead||!road||skipF?Infinity:(fuel>half?(fuel-half)/Lpm:0),tL=(!lunch&&!lunchAhead&&clock<LB)?Math.max(0,LT-clock):Infinity,tE0=Math.max(0,Math.min(tR,tF,tL));let tE=tE0;if(tL!==Infinity){const at=clock+tE0;if(at>=LA-30&&at<LA&&tF>=LA-clock)tE=LA-clock}
           /* descanso que cairia até 1 h antes do almoço vira o almoço (regra do Rubens, 05/12): segue até a hora do almoço ou até a parada de almoço logo adiante */

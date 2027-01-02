@@ -49,7 +49,7 @@ pg.click('#app [data-act=addStop]');pg.wait_for_timeout(700)
 if pg.locator('#sheet .chips[data-name=sTipo] button[data-v=refeicao]').count():pg.locator('#sheet .chips[data-name=sTipo] button[data-v=refeicao]').click()
 pg.fill('#sHora','12:30');pg.click('#sheet [data-act=sheetOk]');pg.wait_for_timeout(3000);foto(pg,'so_horario')
 t=st();novas=[p for p in t['dias'][1]['paradas'] if p['id'] not in ids0 and p.get('usr')]
-print('NOVA',[(p.get('hora'),p.get('local'),p.get('est'),p.get('fixa')) for p in novas])
+print('NOVA',[(p.get('hora'),p.get('local'),p.get('est'),p.get('fixa')) for p in novas]);print('DIA2',[(p.get('hora'),p['tipo'],(p.get('local') or '')[:22],p.get('alvo')) for p in t['dias'][1]['paradas']])
 def mins(h):a,b=h.split(':');return int(a)*60+int(b)
 chk('só horário: parada entra no caminho perto das 12:30 (calculada, não fixa)',len(novas)==1 and abs(mins(novas[0]['hora'])-750)<=20 and not novas[0].get('fixa'),[(p.get('hora'),p.get('local')) for p in novas])
 i=[p['id'] for p in t['dias'][1]['paradas']].index(novas[0]['id']) if novas else -1
